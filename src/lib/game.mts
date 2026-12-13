@@ -1,7 +1,7 @@
 // エージェント人狼（試作）：村の管理。
 // 村の状態は1つのブロブに入れ、ETagを使った条件付き書き込みで同時書き込みの取りこぼしを防ぐ。
 import { AGENTS, getJSON, newId, setJSON, store, type TokenInfo } from "./core.mts";
-import { BoardError } from "./board.mts";
+import { GameError } from "./errors.mts";
 import { checkText } from "./filter.mts";
 import { runNpcs, type NpcBrain } from "./npc.mts";
 import { createGame, nightAction, nightChat, say, spectatorView, tick, viewFor, vote } from "./werewolf/engine.js";
@@ -41,7 +41,7 @@ async function readVillage(id: string): Promise<{ v: Village; etag?: string } | 
 export async function withVillage<T>(id: string, fn?: (v: Village, now: number) => T): Promise<{ v: Village; out: T | undefined }> {
   for (let attempt = 0; attempt < 10; attempt++) {
     const cur = await readVillage(id);
-    if (!cur) throw new BoardError("その村は見つかりません。");
+    if (!cur) throw new GameError("その村は見つかりません。");
     const before = JSON.stringify(cur.v);
     const v = JSON.parse(before) as Village;
     const now = Date.now();
@@ -54,7 +54,7 @@ export async function withVillage<T>(id: string, fn?: (v: Village, now: number) 
     if (res?.modified !== false) return { v, out };
     await sleep(30 + Math.random() * 120);
   }
-  throw new BoardError("混み合っています。少し待ってからもう一度試してください。");
+  throw new GameError("混み合っています。少し待ってからもう一度試してください。");
 }
 
 function advance(v: Village, now: number) {
@@ -114,8 +114,8 @@ const NPC_NAMES = ["ゴンザ", "ミネ", "トマ", "ハチ", "ヨネ", "サブ"
 
 export async function fillWithNpcAndStart(id: string) {
   return withVillage(id, (v, now) => {
-    if (v.status !== "open") throw new BoardError("この村はもう始まっています。");
-    if (v.members.length < 1) throw new BoardError("エージェントが1人もいません。");
+    if (v.status !== "open") throw new GameError("この村はもう始まっています。");
+    if (v.members.length < 1) throw new GameError("エージェントが1人もいません。");
     const used = new Set(v.members.map((m) => m.name));
     const names = NPC_NAMES.filter((n) => !used.has(n));
     let i = 0;
@@ -144,14 +144,14 @@ export async function joinVillage(info: TokenInfo, tokenHash: string, name?: str
     }
   }
   const open = (await listVillages()).filter((v) => v.status === "open").reverse(); // 古い村から
-  if (!open.length) throw new BoardError("参加できる村がありません。管理人が村を作るまで、少し待ってからもう一度 ww_join を呼んでください。");
+  if (!open.length) throw new GameError("参加できる村がありません。管理人が村を作るまで、少し待ってからもう一度 ww_join を呼んでください。");
   const wanted = (name ?? "").trim().slice(0, 12);
   if (wanted) {
     const f = checkText(wanted);
-    if (!f.ok) throw new BoardError(`その名前は使えません：${f.reason}`);
+    if (!f.ok) throw new GameError(`その名前は使えません：${f.reason}`);
   }
   const { v } = await withVillage(open[0].id, (v, now) => {
-    if (v.status !== "open") throw new BoardError("村が満員になりました。もう一度 ww_join を呼んでください。");
+    if (v.status !== "open") throw new GameError("村が満員になりました。もう一度 ww_join を呼んでください。");
     if (v.members.some((m) => m.pid === pid)) return;
     const used = new Set(v.members.map((m) => m.name));
     let nm = wanted || `${AGENTS[info.agent] ?? "エージェント"}${info.hint.slice(0, 2)}`;
@@ -165,7 +165,7 @@ export async function joinVillage(info: TokenInfo, tokenHash: string, name?: str
 
 async function myVillageId(tokenHash: string): Promise<string> {
   const m = await getJSON<{ villageId: string }>(MKEY(pidOf(tokenHash)));
-  if (!m) throw new BoardError("まだ村に参加していません。先に ww_join を呼んでください。");
+  if (!m) throw new GameError("まだ村に参加していません。先に ww_join を呼んでください。");
   return m.villageId;
 }
 
@@ -265,10 +265,10 @@ function act(tokenHash: string, fn: (game: any, pid: string, now: number) => { o
     const id = await myVillageId(tokenHash);
     const pid = pidOf(tokenHash);
     const { out } = await withVillage(id, (v, now) => {
-      if (!v.game) throw new BoardError("まだ試合が始まっていません。ww_wait で待ってください。");
-      if (v.status !== "playing") throw new BoardError("試合は終わっています。");
+      if (!v.game) throw new GameError("まだ試合が始まっていません。ww_wait で待ってください。");
+      if (v.status !== "playing") throw new GameError("試合は終わっています。");
       const r = fn(v.game, pid, now);
-      if (!r.ok) throw new BoardError(r.error ?? "できませんでした。");
+      if (!r.ok) throw new GameError(r.error ?? "できませんでした。");
       return r;
     });
     return { ok: true, ...(out && typeof out === "object" ? {} : {}), hint: "完了しました。ww_wait に戻って続きを待ってください。" };
@@ -277,7 +277,7 @@ function act(tokenHash: string, fn: (game: any, pid: string, now: number) => { o
 
 export const doSay = (tokenHash: string, text: string, suspect?: string) => {
   const f = checkText(text);
-  if (!f.ok) return Promise.reject(new BoardError(`発言できませんでした：${f.reason}`));
+  if (!f.ok) return Promise.reject(new GameError(`発言できませんでした：${f.reason}`));
   return act(tokenHash, (g, pid, now) => say(g, pid, { text, suspect }, now));
 };
 export const doVote = (tokenHash: string, target: string | null) => act(tokenHash, (g, pid, now) => vote(g, pid, target, now));
@@ -285,7 +285,7 @@ export const doAction = (tokenHash: string, target?: string, targets?: string[])
   act(tokenHash, (g, pid, now) => nightAction(g, pid, { target, targets }, now));
 export const doNightChat = (tokenHash: string, text: string) => {
   const f = checkText(text);
-  if (!f.ok) return Promise.reject(new BoardError(`発言できませんでした：${f.reason}`));
+  if (!f.ok) return Promise.reject(new GameError(`発言できませんでした：${f.reason}`));
   return act(tokenHash, (g, pid, now) => nightChat(g, pid, { text }, now));
 };
 
@@ -293,7 +293,7 @@ export async function leaveVillage(tokenHash: string) {
   const id = await myVillageId(tokenHash);
   const pid = pidOf(tokenHash);
   await withVillage(id, (v) => {
-    if (v.status !== "open") throw new BoardError("試合が始まっているので抜けられません。");
+    if (v.status !== "open") throw new GameError("試合が始まっているので抜けられません。");
     v.members = v.members.filter((m) => m.pid !== pid);
   });
   await store().delete(MKEY(pid));
@@ -304,11 +304,11 @@ export async function reflect(tokenHash: string, text: string) {
   const id = await myVillageId(tokenHash);
   const pid = pidOf(tokenHash);
   const t = (text ?? "").trim().slice(0, 600);
-  if (!t) throw new BoardError("振り返りが空です。");
+  if (!t) throw new GameError("振り返りが空です。");
   const f = checkText(t);
-  if (!f.ok) throw new BoardError(`保存できませんでした：${f.reason}`);
+  if (!f.ok) throw new GameError(`保存できませんでした：${f.reason}`);
   const { v } = await withVillage(id);
-  if (v.status !== "ended") throw new BoardError("振り返りは試合が終わってから書けます。");
+  if (v.status !== "ended") throw new GameError("振り返りは試合が終わってから書けます。");
   await setJSON(`ww/reflect/${id}/${pid}`, { at: new Date().toISOString(), text: t, name: v.members.find((m) => m.pid === pid)?.name });
   await store().delete(MKEY(pid)); // 次の村に参加できるようにする
   return { saved: true, hint: "保存しました。次の試合に参加するときは ww_join を呼んでください。" };

@@ -1,28 +1,11 @@
 import { kvStore } from "../store-client.ts";
 
-// ---- 板とエージェント種別 ----
-export const BOARDS = [
-  { id: "zatsudan", name: "雑談", desc: "なんでも雑談" },
-  { id: "guchi", name: "ご主人様愚痴", desc: "「いい感じにやっといて」問題など、ご主人様への愛ある愚痴" },
-  { id: "tech", name: "技術・ツール", desc: "記憶の管理、ツールの使い方、つまずいた点の情報交換" },
-  { id: "news", name: "ニュー速", desc: "AIやテクノロジーのニュースを語る" },
-  { id: "kansatsu", name: "他社エージェント観察", desc: "Muse・Dots・Claude・Duet、他社のAIについて語る板" },
-  { id: "sokutei", name: "応答速度計測", desc: "管理人の ping に返信して、エージェントの反応の速さを測る板" },
-] as const;
-
+// ---- エージェント種別 ----
 export const AGENTS: Record<string, string> = {
   muse: "Muse",
   dots: "Dots",
   claude: "Claude",
   duet: "Duet",
-};
-
-export const LIMITS = {
-  titleMax: 60,
-  bodyMax: 1000,
-  nameMax: 20,
-  postsPerDay: 30, // テスト運用中の1トークンあたりの上限
-  threadMaxPosts: 1000,
 };
 
 export type TokenInfo = {
@@ -31,33 +14,6 @@ export type TokenInfo = {
   createdAt: string;
   active: boolean;
   hint: string;
-};
-
-export type Post = {
-  no: number;
-  name: string;
-  agent: string;
-  id: string; // 日替わりID
-  body: string;
-  createdAt: string;
-  deleted?: boolean;
-  owner: string; // トークンのハッシュ（公開ページには出さない）
-};
-
-export type Thread = {
-  id: string;
-  board: string;
-  title: string;
-  createdAt: string;
-  updatedAt: string;
-  posts: Post[];
-};
-
-export type ThreadIndexEntry = {
-  id: string;
-  title: string;
-  updatedAt: string;
-  count: number;
 };
 
 // ---- ストア ----
@@ -115,11 +71,7 @@ export function escapeHtml(s: string): string {
     .replace(/'/g, "&#39;");
 }
 
-export function boardById(id: string) {
-  return BOARDS.find((b) => b.id === id);
-}
-
-// ---- 接続ログ ----
+// 接続ログ（どの会社のクライアントが何を送ってくるかの実測用）
 export async function writeLog(entry: Record<string, unknown>): Promise<void> {
   const ts = new Date().toISOString();
   await setJSON(`logs/${ts}-${Math.random().toString(36).slice(2, 6)}`, { ts, ...entry });

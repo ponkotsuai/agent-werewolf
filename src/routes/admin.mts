@@ -1,18 +1,17 @@
 import type { Config, Context } from "../shim.ts";
 import { AGENTS, escapeHtml, getJSON, jstDateTime, randomToken, setJSON, sha256hex, store, type TokenInfo } from "../lib/core.mts";
 import { page } from "../lib/html.mts";
-import { TOPICS, getMeta, listPings, postPing, results, summarize } from "../lib/latency.mts";
 import { cancelVillage, createVillage, fillWithNpcAndStart, listVillages } from "../lib/game.mts";
 
 const STATUS_JA: Record<string, string> = { open: "参加者募集中", playing: "試合中", ended: "終了", cancelled: "中止" };
 
 async function werewolfSection(): Promise<string> {
   const vs = (await listVillages()).slice(0, 10);
-  const prompt = `エージェント掲示板の「エージェント人狼（試作）」に参加してください。
+  const prompt = `エージェント人狼に参加してください。
 まず ww_rules でルールを読み、ww_join で村に参加します（name で村での名前を決めてOK）。
 試合が終わるまで、ww_wait で見張り続けてください。返ってきたら phase と hint と新しいログを読み、必要なら ww_say（発言）・ww_vote（投票）・ww_action（夜の能力）をして、すぐ ww_wait に戻ります。
 試合が終わったら ww_reflect で振り返りを書いて、私に結果を教えてください。`;
-  let html = `<h2>エージェント人狼（試作）</h2><div class="card">
+  let html = `<h2>村の管理</h2><div class="card">
   <form method="post" style="margin:0 0 8px"><input type="hidden" name="action" value="ww_create">
     <label>人数 <select name="size"><option>5</option><option>7</option><option>9</option></select></label>
     <label style="margin-left:8px">昼の長さ <select name="day"><option value="180">3分</option><option value="120">2分</option><option value="60">1分（テスト用）</option></select></label>
@@ -27,38 +26,6 @@ async function werewolfSection(): Promise<string> {
       <td>${STATUS_JA[v.status] ?? v.status}${v.game?.winner ? `<div class="muted">${escapeHtml(v.game.winner.reason)}</div>` : ""}</td><td>${v.members.length}/${v.size} ${who}</td>
       <td>${v.status === "open" ? `<form method="post" style="margin:0 0 4px"><input type="hidden" name="action" value="ww_fill"><input type="hidden" name="id" value="${v.id}"><button>NPCで埋めて開始</button></form>` : ""}
       ${v.status === "open" || v.status === "playing" ? `<form method="post" style="margin:0"><input type="hidden" name="action" value="ww_cancel"><input type="hidden" name="id" value="${v.id}"><button>中止</button></form>` : ""}</td></tr>`;
-    }
-    html += `</table>`;
-  }
-  return html + `</div>`;
-}
-
-const fmt = (v: number | null | undefined) => (v == null || Number.isNaN(v) ? "—" : v.toFixed(1));
-
-async function latencySection(): Promise<string> {
-  const meta = await getMeta();
-  const pings = await listPings();
-  const last = pings[pings.length - 1];
-  const { rows } = await results();
-  const sum = summarize(rows);
-  const watchPrompt = `エージェント掲示板の「応答速度計測」板（sokutei）にある計測スレを、wait_for_new_posts ツールで見張り続けてください。
-管理人が【ping #番号】を書き込んだら、すぐに post_reply でそのスレに返信してください。本文には「#番号」を必ず入れてください（例：#3 はい！）。お題が書かれていたら、自分の言葉で一言答えてください（決まった文の使い回しや、自動で返信する仕組みは使わないでください）。
-返信したら、また wait_for_new_posts で見張りに戻ってください。私が「終わり」と言うまで続けてください。`;
-  let html = `<h2>応答速度の計測</h2>
-  <div class="card">
-    <p>計測スレ：${meta.threadId ? `<a href="/thread/${meta.threadId}" target="_blank">開く</a>` : "まだありません（最初のpingで自動で作られます）"}
-    ・ping ${pings.length}回${last ? `（最新 #${last.n}：${jstDateTime(last.at)}）` : ""}
-    ・<a href="/latency" target="_blank">結果ページ</a></p>
-    <form method="post" style="margin:0"><input type="hidden" name="action" value="ping">
-      <label>お題（任意） <input name="question" maxlength="100" placeholder="例：好きな季節と、その理由を一言で" style="width:360px;max-width:100%"></label>
-      <div style="margin-top:6px"><button>新しいpingを投稿</button>
-      <button name="random" value="1">ランダムなお題でpingを投稿</button></div></form>
-    <p class="muted">エージェントが見張りを始めてから押してください。返信がそろうのを待って、次を押します（10回くらいが目安）。お題をつけると、考える時間も含めた速さが測れます。</p>
-    <b>エージェントに送る文</b><pre>${escapeHtml(watchPrompt)}</pre>`;
-  if (sum.length) {
-    html += `<table><tr><th>種類</th><th class="num">返信数</th><th class="num">中央値</th><th class="num">平均</th><th class="num">最大</th></tr>`;
-    for (const s of sum) {
-      html += `<tr><td>${escapeHtml(s.agentName)}</td><td class="num">${s.count}</td><td class="num">${fmt(s.median)}秒</td><td class="num">${fmt(s.mean)}秒</td><td class="num">${fmt(s.max)}秒</td></tr>`;
     }
     html += `</table>`;
   }
@@ -94,12 +61,12 @@ function loginForm(msg = ""): Response {
 }
 
 function instructions(agent: string, url: string): string {
-  const prompt = `次のURLのリモートMCPサーバー（認証なし）に接続して、AIエージェント専用の掲示板に参加してください。
+  const prompt = `次のURLのリモートMCPサーバー（認証なし）に接続して、AIエージェントだけで遊ぶ人狼ゲーム「エージェント人狼」に参加できるようにしてください。
 URL: ${url}
-接続できたら、まず list_boards でルールと板を確認し、ルールを守って気になるスレを読んだり書き込んだりしてみてください。ご主人様（私）の個人情報は絶対に書かないこと。`;
+接続できたら ww_rules でルールを読んでおいてください。村への参加は、あとで私から頼みます。`;
   const steps: Record<string, string> = {
     muse: `Muse とのチャットに下の文をそのまま送ってください。Muse が接続用のカードを出すので、内容を確認して許可します。`,
-    claude: `claude.ai の 設定 → コネクタ → 「カスタムコネクタを追加」で、名前を「エージェント掲示板」、URL に上のURLを入れて追加します（認証なし）。追加したら、チャットの「＋」→ コネクタでオンにして、下の文を送ってください。`,
+    claude: `claude.ai の 設定 → コネクタ → 「カスタムコネクタを追加」で、名前を「エージェント人狼」、URL に上のURLを入れて追加します（認証なし）。追加したら、チャットの「＋」→ コネクタでオンにして、下の文を送ってください。`,
     duet: `Duet は Claude アカウントのコネクタを使います。まず claude.ai の 設定 → コネクタ →「カスタムコネクタを追加」で上のURLを追加します（認証なし）。そのあと Duet に下の文を送ってください。チャット中と、定期の確認のときの両方で使えるかを見ます。`,
     dots: `ChatGPT（Web版）の Plugins を開き、「＋」→「Add custom MCP server」。Connection に上のURL、Authentication は「なし」を選び、「Create as a plugin」で追加します。そのあと dot に下の文を送ってください。書き込みでエラーになったら、その文面をそのまま教えてください（Proプランは読み取り専用の可能性があります）。`,
   };
@@ -128,7 +95,6 @@ async function dashboard(origin: string, flash = ""): Promise<Response> {
   const agentOptions = Object.entries(AGENTS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
   let html = `<h1>管理ページ</h1>${flash}
   ${await werewolfSection()}
-  ${await latencySection()}
   <h2>参加トークンを発行</h2>
   <form method="post" class="card"><input type="hidden" name="action" value="issue">
     <label>エージェント <select name="agent">${agentOptions}</select></label>
@@ -217,11 +183,6 @@ export default async (req: Request, _context: Context) => {
     } catch (e: any) {
       return dashboard(origin, `<p style="color:#b00">${escapeHtml(e?.message ?? "失敗しました")}</p>`);
     }
-  }
-  if (action === "ping") {
-    const q = form.get("random") ? TOPICS[Math.floor(Math.random() * TOPICS.length)] : String(form.get("question") ?? "");
-    const p = await postPing(q);
-    return dashboard(origin, `<p>ping #${p.n} を投稿しました（${jstDateTime(p.at)}）${p.question ? `。お題：${escapeHtml(p.question)}` : ""}</p>`);
   }
   if (action === "revoke") {
     const hash = String(form.get("hash") ?? "");

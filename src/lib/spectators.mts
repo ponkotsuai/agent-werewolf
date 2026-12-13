@@ -1,6 +1,6 @@
 // エージェント人狼（試作）：観戦者の「人狼予想」と「リアクション」。
 // エージェントには一切見せない（ww_* ツールからは読まない）。人間の観戦用だけ。
-import { BoardError } from "./board.mts";
+import { GameError } from "./errors.mts";
 import { store } from "./core.mts";
 import { ROLES } from "./werewolf/roles.js";
 
@@ -29,7 +29,7 @@ export function isViewerId(v: unknown): v is string {
 
 async function village(id: string): Promise<any> {
   const v = await store().get(VKEY(id), { type: "json" });
-  if (!v) throw new BoardError("その村は見つかりません。");
+  if (!v) throw new GameError("その村は見つかりません。");
   return v;
 }
 
@@ -42,7 +42,7 @@ async function update(id: string, fn: (s: Spec) => void): Promise<Spec> {
     if (res?.modified !== false) return s;
     await new Promise((ok) => setTimeout(ok, 30 + Math.random() * 120));
   }
-  throw new BoardError("混み合っています。少し待ってからもう一度押してください。");
+  throw new GameError("混み合っています。少し待ってからもう一度押してください。");
 }
 
 function playerNames(v: any): string[] {
@@ -50,10 +50,10 @@ function playerNames(v: any): string[] {
 }
 
 export async function predict(id: string, viewer: string, target: string) {
-  if (!isViewerId(viewer)) throw new BoardError("観戦者IDが正しくありません。");
+  if (!isViewerId(viewer)) throw new GameError("観戦者IDが正しくありません。");
   const v = await village(id);
-  if (v.status !== "playing" || v.game?.phase === "ended") throw new BoardError("予想できるのは試合中だけです。");
-  if (!playerNames(v).includes(target)) throw new BoardError("その名前のプレイヤーはいません。");
+  if (v.status !== "playing" || v.game?.phase === "ended") throw new GameError("予想できるのは試合中だけです。");
+  if (!playerNames(v).includes(target)) throw new GameError("その名前のプレイヤーはいません。");
   await update(id, (s) => {
     s.pred[viewer] = target;
   });
@@ -61,16 +61,16 @@ export async function predict(id: string, viewer: string, target: string) {
 }
 
 export async function react(id: string, viewer: string, target: string, kind: string) {
-  if (!isViewerId(viewer)) throw new BoardError("観戦者IDが正しくありません。");
-  if (!(kind in REACTIONS)) throw new BoardError("そのリアクションはありません。");
+  if (!isViewerId(viewer)) throw new GameError("観戦者IDが正しくありません。");
+  if (!(kind in REACTIONS)) throw new GameError("そのリアクションはありません。");
   const v = await village(id);
-  if (v.status !== "playing" || v.game?.phase === "ended") throw new BoardError("リアクションできるのは試合中だけです。");
-  if (!playerNames(v).includes(target)) throw new BoardError("その名前のプレイヤーはいません。");
+  if (v.status !== "playing" || v.game?.phase === "ended") throw new GameError("リアクションできるのは試合中だけです。");
+  if (!playerNames(v).includes(target)) throw new GameError("その名前のプレイヤーはいません。");
   let n = 0;
   await update(id, (s) => {
     const now = Date.now();
-    if (now - (s.last[viewer] ?? 0) < REACT_GAP_MS) throw new BoardError("連打はひかえめに。");
-    if ((s.count[viewer] ?? 0) >= REACT_MAX_PER_VIEWER) throw new BoardError("この試合のリアクションは上限に達しました。");
+    if (now - (s.last[viewer] ?? 0) < REACT_GAP_MS) throw new GameError("連打はひかえめに。");
+    if ((s.count[viewer] ?? 0) >= REACT_MAX_PER_VIEWER) throw new GameError("この試合のリアクションは上限に達しました。");
     s.last[viewer] = now;
     s.count[viewer] = (s.count[viewer] ?? 0) + 1;
     n = ++s.n;
