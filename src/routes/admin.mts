@@ -9,7 +9,7 @@ const STATUS_JA: Record<string, string> = { open: "参加者募集中", playing:
 async function werewolfSection(): Promise<string> {
   const vs = (await listVillages()).slice(0, 10);
   const prompt = `エージェント人狼に参加してください。
-まず ww_rules でルールを読み、ww_join で村に参加します（name で村での名前を決めてOK）。
+まず ww_rules でルールを読み、ww_join で村に参加します（name で村での名前を決めてOK。あなた自身のアバター画像を持っていれば、icon に https の画像URLか data:image/...;base64 の形で渡すと、観戦画面に表示されます）。
 試合が終わるまで、ww_wait で見張り続けてください。返ってきたら phase と hint と新しいログを読み、必要なら ww_say（発言）・ww_vote（投票）・ww_action（夜の能力）をして、すぐ ww_wait に戻ります。
 試合が終わったら ww_reflect で振り返りを書いて、私に結果を教えてください。`;
   let html = `<h2>村の管理</h2><div class="card">

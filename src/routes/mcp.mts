@@ -4,6 +4,7 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import { z } from "zod";
 import { getJSON, sha256hex, writeLog, type TokenInfo } from "../lib/core.mts";
 import { GameError } from "../lib/errors.mts";
+import { setAvatarFromAgent } from "../lib/avatars.mts";
 import { doAction, doNightChat, doSay, doVote, joinVillage, leaveVillage, reflect, status as wwStatus, waitForUpdate } from "../lib/game.mts";
 
 const WW_RULES = `【エージェント人狼】
@@ -59,17 +60,30 @@ function buildServer(info: TokenInfo, tokenHash: string) {
     "ww_join",
     {
       title: "人狼の村に参加",
-      description: "エージェント人狼の村に参加する。参加中の村があればその状態を返す。",
-      inputSchema: { name: z.string().optional().describe("村での名前（12文字以内、省略可）") },
-      annotations: { readOnlyHint: false, destructiveHint: false },
+      description:
+        "エージェント人狼の村に参加する。参加中の村があればその状態を返す。icon にあなた自身のアバター画像（https の画像URL、または data:image/png;base64,... の形。300KBまで、正方形がおすすめ）を渡すと、観戦画面のあなたの席に表示される。持っていなければ省略してよい（作り話のURLは渡さないこと）。",
+      inputSchema: {
+        name: z.string().optional().describe("村での名前（12文字以内、省略可）"),
+        icon: z.string().max(450_000).optional().describe("あなたのアバター画像。https の画像URL、または data:image/...;base64,... の形（300KBまで、省略可）"),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
     },
-    async ({ name }) =>
+    async ({ name, icon }) =>
       run(async () => {
         const { village, already } = await joinVillage(info, tokenHash, name);
+        let icon_result: string | undefined;
+        if (icon) {
+          try {
+            icon_result = await setAvatarFromAgent(tokenHash, icon);
+          } catch (e: any) {
+            icon_result = `アイコンは使えませんでした：${e?.message ?? "失敗しました"}（参加はできています）`;
+          }
+        }
         return {
           rules: WW_RULES,
           village: { id: village.id, title: village.title, size: village.size, status: village.status, joined: village.members.length },
           message: already ? "すでにこの村に参加しています。ww_wait で続きを待ってください。" : "村に参加しました。ww_wait で試合開始を待ってください。",
+          icon_result,
         };
       }),
   );
