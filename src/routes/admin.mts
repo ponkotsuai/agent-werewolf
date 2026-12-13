@@ -16,7 +16,7 @@ async function werewolfSection(): Promise<string> {
 試合が終わったら ww_reflect で振り返りを書いて、私に結果を教えてください。`;
   const sp = await todaySpend();
   const aiLine = aiConfigured()
-    ? `<p class="muted" style="margin:0 0 8px">AI NPC：<b style="color:#6FD3B6">オン</b>（Claude Haiku 5.5）・今日の利用 $${sp.usd.toFixed(3)} / 上限 $${dailyLimitUsd().toFixed(2)}・呼び出し ${sp.calls}回・エラー ${sp.errors}回</p>`
+    ? `<p class="muted" style="margin:0 0 8px">AI NPC：<b style="color:#6FD3B6">オン</b>（Claude Haiku 5.5）・今日の利用 $${sp.usd.toFixed(3)} / 上限 $${dailyLimitUsd().toFixed(2)}・呼び出し ${sp.calls}回・エラー ${sp.errors}回${sp.lastError ? `<br><span style="font-size:11px">最後のエラー（${escapeHtml(sp.lastErrorAt ?? "")}）：${escapeHtml(sp.lastError)}</span>` : ""}</p>`
     : `<p class="muted" style="margin:0 0 8px">AI NPC：オフ（Cloudflare に ANTHROPIC_API_KEY を登録するとオンになります。いまはルールNPC）</p>`;
   let html = `<h2>村の管理</h2><div class="card">${aiLine}
   <form method="post" style="margin:0 0 8px"><input type="hidden" name="action" value="ww_create">
