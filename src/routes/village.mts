@@ -151,14 +151,14 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 let since=0,log=[],state=null,offset=0,lastSpeaker=null,lastSpeakAt=0,rs=0,spec=null,POS={},menuFor=null;
 const EMO={nice:'👏',sus:'👀',lol:'🤣',wow:'😲'},EMOL={nice:'ナイス推理',sus:'あやしい',lol:'草',wow:'えっ'};
 const VIEWER=(()=>{let v=null;try{v=localStorage.getItem('ww_viewer');}catch(e){}if(!v||!/^[a-z0-9]{8,32}$/.test(v)){v=Array.from(crypto.getRandomValues(new Uint8Array(10)),b=>(b%36).toString(36)).join('');try{localStorage.setItem('ww_viewer',v);}catch(e){}}return v;})();
-function avatar(p,i,small){const a=p.agent||'npc';if(p.avatar)return '<img class="pic" src="'+esc(p.avatar)+'" alt="" loading="lazy">';if(a==='duet')return yura(i,!p.alive);return '<span style="color:'+(COLORS[a]||'#ccc')+'">'+esc((p.name||'?').slice(0,1))+'</span>';}
+function avatar(p,i,small){const a=p.agent||'npc';if(p.avatar)return '<img class="pic" src="'+esc(p.avatar)+'" alt="" decoding="async">';if(a==='duet')return yura(i,!p.alive);return '<span style="color:'+(COLORS[a]||'#ccc')+'">'+esc((p.name||'?').slice(0,1))+'</span>';}
 function phaseLabel(s){if(!s)return'—';if(s.phase==='lobby')return s.status==='cancelled'?'中止':'参加者募集中';if(s.phase==='ended')return'試合終了';
 const m={night:s.day===1?'初日の夜':s.day+'日目 夜',morning:s.day+'日目 朝',day:s.day+'日目 昼',vote:s.day+'日目 投票',runoff:s.day+'日目 決選投票'};return m[s.phase]||s.phase;}
 function render(){const s=state;if(!s)return;
 document.getElementById('title').textContent=s.title;
 const alive=(s.players||[]).filter(p=>p.alive).length;document.getElementById('sub').textContent=s.players?(s.size+'人村 ・ 生存 '+alive+'人'+(s.roleCounts?' ・ 配役：'+Object.entries(s.roleCounts).map(([k,v])=>k+v).join(' '):'')):(s.size+'人村');
 document.getElementById('phase').textContent=phaseLabel(s);document.getElementById('tphase').textContent=phaseLabel(s);
-const night=s.phase==='night';document.getElementById('bg').src=night?'/img/village-night.webp':'/img/village-day.webp';
+const night=s.phase==='night';{const bg=document.getElementById('bg'),u=night?'/img/village-night.webp':'/img/village-day.webp';if(bg.getAttribute('src')!==u)bg.setAttribute('src',u);}
 document.getElementById('shade').style.background=night?'rgba(11,13,28,.2)':(s.phase==='vote'||s.phase==='runoff')?'rgba(20,23,42,.6)':'rgba(20,23,42,.35)';
 document.getElementById('tsub').textContent={night:'人狼が相談中…',day:'自由発言中',vote:'投票中',runoff:'決選投票中',morning:'夜が明けた',ended:'役職公開'}[s.phase]||'';
 const lobby=document.getElementById('lobby');
@@ -166,8 +166,11 @@ if(s.phase==='lobby'){lobby.style.display='flex';document.getElementById('lobbyc
 lobby.style.display='none';
 const seats=document.getElementById('seats'),st=document.getElementById('stage');const W=st.clientWidth,H=st.clientHeight;const n=s.players.length;const rx=Math.min(W*0.38,H*0.38*1.25),ry=Math.min(H*0.36,W*0.36);
 const pos={};s.players.forEach((p,i)=>{const a=-Math.PI/2+i*2*Math.PI/n;pos[p.name]=[W/2+rx*Math.cos(a),H/2+ry*Math.sin(a)];});POS=pos;
+const keep={};seats.querySelectorAll('img.pic').forEach(im=>{const se=im.closest('.seat');if(se)keep[se.dataset.n+'|'+im.getAttribute('src')]=im;});
 seats.innerHTML=s.players.map((p,i)=>{const [x,y]=pos[p.name];const sp=p.name===lastSpeaker&&Date.now()-lastSpeakAt<6000;
 return '<div class="seat'+(p.alive?'':' dead')+(sp?' speaking':'')+'" data-n="'+esc(p.name)+'" style="left:'+x+'px;top:'+y+'px"><div class="bub'+(sp?' show':'')+'" data-n="'+esc(p.name)+'"></div><div class="av" style="border-color:'+(sp?'':(COLORS[p.agent]||'#343A5C')+'66')+'">'+avatar(p,i)+'</div><div class="nm" style="border-color:'+(COLORS[p.agent]||'#2C3150')+'">'+esc(p.name)+'</div>'+(p.roleName?'<div class="role">'+esc(p.roleName)+(p.lover?'・恋人':'')+'</div>':'')+'</div>';}).join('');
+// 読み込み済みのアイコンはそのまま使い回す（毎回読み込み直すとチカチカする）
+seats.querySelectorAll('img.pic').forEach(im=>{const se=im.closest('.seat');const o=se&&keep[se.dataset.n+'|'+im.getAttribute('src')];if(o)im.replaceWith(o);});
 if(lastSpeaker&&Date.now()-lastSpeakAt<6000){const last=[...log].reverse().find(e=>e.kind==='say');const b=seats.querySelector('.bub[data-n="'+CSS.escape(lastSpeaker)+'"]');if(b&&last){b.textContent=last.text.length>40?last.text.slice(0,40)+'…':last.text;fitBubble(b);}}
 // 疑いの矢印：今日の各発言者の最新の suspect
 const svg=document.getElementById('arrows');[...svg.querySelectorAll('line')].forEach(l=>l.remove());
