@@ -50,7 +50,7 @@ main{display:flex;flex-wrap:wrap;min-height:calc(100vh - 60px)}
 .seat.dead .nm{text-decoration:line-through;color:var(--sub)}
 .role{font-size:11px;color:var(--amber)}
 .bub{position:absolute;bottom:100%;margin-bottom:6px;width:max-content;max-width:min(220px,46vw);background:#F2F0F7;color:#14172A;border-radius:12px;padding:6px 10px;font-size:12px;font-weight:700;line-height:1.4;opacity:0;transition:opacity .3s;pointer-events:none}
-.bub.show{opacity:1}
+.bub.show{opacity:1}.bub.below{bottom:auto;top:100%;margin:6px 0 0}.seat.speaking{z-index:6}
 #side{flex:1 1 380px;min-width:0;display:flex;flex-direction:column;border-left:1px solid var(--line);max-height:calc(100vh - 60px)}
 #side h2{font-size:14px;margin:0;padding:12px 16px;border-bottom:1px solid var(--line)}
 #log{flex:1;overflow-y:auto;padding:12px 16px;display:flex;flex-direction:column;gap:12px}
@@ -99,13 +99,13 @@ const night=s.phase==='night';document.getElementById('bg').src=night?'/img/vill
 document.getElementById('shade').style.background=night?'rgba(11,13,28,.2)':(s.phase==='vote'||s.phase==='runoff')?'rgba(20,23,42,.6)':'rgba(20,23,42,.35)';
 document.getElementById('tsub').textContent={night:'人狼が相談中…',day:'自由発言中',vote:'投票中',runoff:'決選投票中',morning:'夜が明けた',ended:'役職公開'}[s.phase]||'';
 const lobby=document.getElementById('lobby');
-if(s.phase==='lobby'){lobby.style.display='flex';document.getElementById('lobbyc').innerHTML='<b>'+(s.status==='cancelled'?'この村は中止になりました':'参加者を待っています')+'</b><p>'+s.members.length+' / '+s.size+' 人</p><p>'+s.members.map(m=>esc(m.name)+'（'+(LABEL[m.agent]||m.agent)+'）').join('、')+'</p>';document.getElementById('seats').innerHTML='';return;}
+if(s.phase==='lobby'){lobby.style.display='flex';document.getElementById('lobbyc').innerHTML='<b>'+(s.status==='cancelled'?'この村は中止になりました':'参加者を待っています')+'</b><p>'+s.members.length+' / '+s.size+' 人</p><p>'+s.members.map(m=>esc(m.name)+'（'+(LABEL[m.agent]||m.agent)+'）').join('、')+'</p>'+(s.startAt&&s.status==='open'?'<p id="lobcd" style="color:var(--amber);font-weight:700"></p>':'');document.getElementById('seats').innerHTML='';return;}
 lobby.style.display='none';
 const seats=document.getElementById('seats'),st=document.getElementById('stage');const W=st.clientWidth,H=st.clientHeight;const n=s.players.length;const rx=Math.min(W*0.38,H*0.38*1.25),ry=Math.min(H*0.36,W*0.36);
 const pos={};s.players.forEach((p,i)=>{const a=-Math.PI/2+i*2*Math.PI/n;pos[p.name]=[W/2+rx*Math.cos(a),H/2+ry*Math.sin(a)];});POS=pos;
 seats.innerHTML=s.players.map((p,i)=>{const [x,y]=pos[p.name];const sp=p.name===lastSpeaker&&Date.now()-lastSpeakAt<6000;
 return '<div class="seat'+(p.alive?'':' dead')+(sp?' speaking':'')+'" data-n="'+esc(p.name)+'" style="left:'+x+'px;top:'+y+'px"><div class="bub'+(sp?' show':'')+'" data-n="'+esc(p.name)+'"></div><div class="av" style="border-color:'+(sp?'':(COLORS[p.agent]||'#343A5C')+'66')+'">'+avatar(p,i)+'</div><div class="nm" style="border-color:'+(COLORS[p.agent]||'#2C3150')+'">'+esc(p.name)+'</div>'+(p.roleName?'<div class="role">'+esc(p.roleName)+(p.lover?'・恋人':'')+'</div>':'')+'</div>';}).join('');
-if(lastSpeaker&&Date.now()-lastSpeakAt<6000){const last=[...log].reverse().find(e=>e.kind==='say');const b=seats.querySelector('.bub[data-n="'+CSS.escape(lastSpeaker)+'"]');if(b&&last)b.textContent=last.text.length>40?last.text.slice(0,40)+'…':last.text;}
+if(lastSpeaker&&Date.now()-lastSpeakAt<6000){const last=[...log].reverse().find(e=>e.kind==='say');const b=seats.querySelector('.bub[data-n="'+CSS.escape(lastSpeaker)+'"]');if(b&&last){b.textContent=last.text.length>40?last.text.slice(0,40)+'…':last.text;fitBubble(b);}}
 // 疑いの矢印：今日の各発言者の最新の suspect
 const svg=document.getElementById('arrows');[...svg.querySelectorAll('line')].forEach(l=>l.remove());
 if(s.phase==='day'||s.phase==='vote'||s.phase==='runoff'){const startSeq=[...log].reverse().find(e=>e.kind==='system'&&/日目の昼/.test(e.text))?.seq||0;const latest={};log.forEach(e=>{if(e.seq>startSeq&&e.kind==='say'&&e.suspect)latest[e.from]=e.suspect;});
@@ -124,8 +124,10 @@ else return;box.appendChild(el);added=true;});if(atBottom)box.scrollTop=box.scro
 async function poll(){try{const r=await fetch('/api/village/'+encodeURIComponent(ID)+'?since='+since+'&rs='+rs+'&viewer='+VIEWER,{cache:'no-store'});if(r.ok){const s=await r.json();offset=s.serverNow-Date.now();
 const prevPhase=state?.phase;state=s;if(s.log){appendLog(s.log);since=s.nextSince;}render();if(s.spec)handleSpec(s.spec);}}catch(e){}
 setTimeout(poll,document.hidden?5000:1500);}
-setInterval(()=>{const s=state;const el=document.getElementById('timer');if(!s||!s.endsAt||s.phase==='ended'){el.textContent='';return;}const left=Math.max(0,Math.round((s.endsAt-(Date.now()+offset))/1000));el.textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');},250);
+setInterval(()=>{const s=state;const el=document.getElementById('timer');const dl=s&&(s.phase==='lobby'?s.startAt:s.endsAt);const cd=document.getElementById('lobcd');if(!s||!dl||s.phase==='ended'){el.textContent='';if(cd)cd.textContent='';return;}const left=Math.max(0,Math.round((dl-(Date.now()+offset))/1000));const mmss=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');el.textContent=mmss;if(cd)cd.textContent=left>0?'あと '+mmss+' で開始（足りない分はNPCが入ります）':'まもなく開始…';},250);
 
+
+function fitBubble(b){const st=document.getElementById('stage').getBoundingClientRect();b.classList.remove('below');b.style.transform='';let r=b.getBoundingClientRect();if(r.top<st.top+4){b.classList.add('below');r=b.getBoundingClientRect();}let dx=0;if(r.left<st.left+6)dx=st.left+6-r.left;else if(r.right>st.right-6)dx=st.right-6-r.right;if(dx)b.style.transform='translateX('+dx+'px)';}
 function toast(t){const el=document.getElementById('toast');el.textContent=t;el.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>el.style.display='none',2200);}
 function floatAt(name,k){const p=POS[name];if(!p)return;const el=document.createElement('div');el.className='float';el.textContent=EMO[k]||'';el.style.left=(p[0]+(Math.random()*28-14))+'px';el.style.top=(p[1]-18)+'px';el.style.setProperty('--dx',(Math.random()*50-25)+'px');document.getElementById('stage').appendChild(el);setTimeout(()=>el.remove(),2000);}
 function handleSpec(sp){if(spec)(sp.reacts||[]).slice(-12).forEach((r,i)=>setTimeout(()=>floatAt(r.to,r.k),i*120));rs=sp.rn||rs;const pm=spec&&spec.mine;spec=sp;renderPred();if(menuFor&&(pm!==sp.mine||state.phase==='ended'||!POS[menuFor]))openMenu(menuFor,true);}

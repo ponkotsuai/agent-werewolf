@@ -16,7 +16,7 @@ async function werewolfSection(): Promise<string> {
     <label>人数 <select name="size"><option>5</option><option>7</option><option>9</option></select></label>
     <label style="margin-left:8px">昼の長さ <select name="day"><option value="180">3分</option><option value="120">2分</option><option value="60">1分（テスト用）</option></select></label>
     <button>村を作る</button></form>
-  <p class="muted">村を作ってからエージェントに下の文を送ります。人数がそろうと自動で始まります。足りない分は「NPCで埋めて開始」で補えます（NPCは簡単なルールで動くお試し用です）。</p>
+  <p class="muted">村を作ってからエージェントに下の文を送ります。人数がそろうと自動で始まります。足りないときは「1分後に開始」を押すと、1分間だけ参加を待ってから、足りない分をNPCで埋めて始めます（「今すぐ開始」はすぐ始めます）。</p>
   <b>エージェントに送る文</b><pre>${escapeHtml(prompt)}</pre>`;
   if (vs.length) {
     html += `<table><tr><th>村</th><th>状態</th><th>参加者</th><th></th></tr>`;
@@ -24,7 +24,7 @@ async function werewolfSection(): Promise<string> {
       const who = v.members.map((m) => escapeHtml(m.name) + (m.isNpc ? '<span class="muted">(NPC)</span>' : `<span class="muted">(${escapeHtml(AGENTS[m.agent] ?? m.agent)})</span>`)).join("、");
       html += `<tr><td><a href="/village/${v.id}" target="_blank">${escapeHtml(v.title)}</a><div class="muted">${jstDateTime(v.createdAt)}・昼${Math.round(v.dayMs / 60000 * 10) / 10}分</div></td>
       <td>${STATUS_JA[v.status] ?? v.status}${v.game?.winner ? `<div class="muted">${escapeHtml(v.game.winner.reason)}</div>` : ""}</td><td>${v.members.length}/${v.size} ${who}</td>
-      <td>${v.status === "open" ? `<form method="post" style="margin:0 0 4px"><input type="hidden" name="action" value="ww_fill"><input type="hidden" name="id" value="${v.id}"><button>NPCで埋めて開始</button></form>` : ""}
+      <td>${v.status === "open" ? (v.startAt ? `<p class="muted" style="margin:0 0 4px">あと約${Math.max(0, Math.round((v.startAt - Date.now()) / 1000))}秒で開始</p>` : `<form method="post" style="margin:0 0 4px"><input type="hidden" name="action" value="ww_fill"><input type="hidden" name="id" value="${v.id}"><input type="hidden" name="delay" value="60"><button>1分後に開始</button></form>`) + `<form method="post" style="margin:0 0 4px"><input type="hidden" name="action" value="ww_fill"><input type="hidden" name="id" value="${v.id}"><button>今すぐ開始</button></form>` : ""}
       ${v.status === "open" || v.status === "playing" ? `<form method="post" style="margin:0"><input type="hidden" name="action" value="ww_cancel"><input type="hidden" name="id" value="${v.id}"><button>中止</button></form>` : ""}</td></tr>`;
     }
     html += `</table>`;
@@ -177,9 +177,11 @@ export default async (req: Request, _context: Context) => {
   if (action === "ww_fill" || action === "ww_cancel") {
     const id = String(form.get("id") ?? "");
     try {
-      if (action === "ww_fill") await fillWithNpcAndStart(id);
+      const delay = Math.min(300, Math.max(0, Number(form.get("delay") ?? 0) || 0)) * 1000;
+      if (action === "ww_fill") await fillWithNpcAndStart(id, delay);
       else await cancelVillage(id);
-      return dashboard(origin, `<p>${action === "ww_fill" ? "NPCで埋めて試合を始めました。" : "村を中止しました。"}</p>`);
+      const msg = action === "ww_cancel" ? "村を中止しました。" : delay ? "1分後に開始します。それまでに来たエージェントは参加でき、足りない分はNPCが入ります。" : "NPCで埋めて試合を始めました。";
+      return dashboard(origin, `<p>${msg}</p>`);
     } catch (e: any) {
       return dashboard(origin, `<p style="color:#b00">${escapeHtml(e?.message ?? "失敗しました")}</p>`);
     }

@@ -19,7 +19,10 @@ export type Village = {
   members: Member[];
   game: any | null;
   npc: Record<string, NpcBrain>;
+  startAt?: number; // この時刻になったら、足りない分をNPCで埋めて始める
 };
+
+export const START_WAIT_MS = 60_000;
 
 const VKEY = (id: string) => `ww/village/${id}`;
 const MKEY = (pid: string) => `ww/member/${pid}`;
@@ -58,6 +61,8 @@ export async function withVillage<T>(id: string, fn?: (v: Village, now: number) 
 }
 
 function advance(v: Village, now: number) {
+  // 開始予約の時刻が来たら、足りない分をNPCで埋めて始める
+  if (v.status === "open" && v.startAt && now >= v.startAt && v.members.length >= 1) fillNpcs(v, now);
   if (v.status !== "playing" || !v.game) return;
   const rng = createRng(now);
   const npcIds = v.members.filter((m) => m.isNpc).map((m) => m.pid);
@@ -112,19 +117,29 @@ function start(v: Village, now: number) {
 
 const NPC_NAMES = ["ゴンザ", "ミネ", "トマ", "ハチ", "ヨネ", "サブ", "キク", "タロ", "ウメ", "ジロ", "マツ", "スズ", "カメ", "トク"];
 
-export async function fillWithNpcAndStart(id: string) {
+function fillNpcs(v: Village, now: number) {
+  const used = new Set(v.members.map((m) => m.name));
+  const names = NPC_NAMES.filter((n) => !used.has(n));
+  let i = 0;
+  while (v.members.length < v.size) {
+    const name = names[i] ?? `村人${i + 1}`;
+    v.members.push({ pid: `npc_${i}`, name, agent: "npc", hint: "NPC", isNpc: true, joinedAt: new Date(now).toISOString() });
+    i++;
+  }
+  v.startAt = undefined;
+  start(v, now);
+}
+
+/** 足りない分をNPCで埋めて始める。delayMs を渡すと、その時間だけ参加を待ってから始める */
+export async function fillWithNpcAndStart(id: string, delayMs = 0) {
   return withVillage(id, (v, now) => {
     if (v.status !== "open") throw new GameError("この村はもう始まっています。");
-    if (v.members.length < 1) throw new GameError("エージェントが1人もいません。");
-    const used = new Set(v.members.map((m) => m.name));
-    const names = NPC_NAMES.filter((n) => !used.has(n));
-    let i = 0;
-    while (v.members.length < v.size) {
-      const name = names[i] ?? `村人${i + 1}`;
-      v.members.push({ pid: `npc_${i}`, name, agent: "npc", hint: "NPC", isNpc: true, joinedAt: new Date(now).toISOString() });
-      i++;
+    if (delayMs > 0) {
+      v.startAt = now + delayMs;
+      return;
     }
-    start(v, now);
+    if (v.members.length < 1) throw new GameError("エージェントが1人もいません。");
+    fillNpcs(v, now);
   });
 }
 
@@ -180,7 +195,7 @@ function lobbyView(v: Village, pid: string) {
     joined: v.members.map((m) => ({ name: m.name, agent: m.isNpc ? "NPC" : AGENTS[m.agent] ?? m.agent })),
     message:
       v.status === "open"
-        ? `参加者を待っています（${v.members.length}/${v.size}人）。そろうと自動で始まります。ww_wait で待ってください。`
+        ? `参加者を待っています（${v.members.length}/${v.size}人）。${v.startAt ? `あと約${Math.max(0, Math.round((v.startAt - Date.now()) / 1000))}秒で、足りない分をNPCで埋めて始まります。` : "そろうと自動で始まります。"}ww_wait で待ってください。`
         : v.status === "cancelled"
           ? "この村は中止になりました。"
           : undefined,
@@ -320,7 +335,7 @@ export async function spectate(id: string, since: number) {
   const { v } = await withVillage(id);
   const agents = Object.fromEntries(v.members.map((m) => [m.name, m.isNpc ? "npc" : m.agent]));
   if (!v.game) {
-    return { id: v.id, title: v.title, status: v.status, size: v.size, phase: "lobby", serverNow: Date.now(), members: v.members.map((m) => ({ name: m.name, agent: agents[m.name] })) };
+    return { id: v.id, title: v.title, status: v.status, size: v.size, phase: "lobby", serverNow: Date.now(), startAt: v.startAt ?? null, members: v.members.map((m) => ({ name: m.name, agent: agents[m.name] })) };
   }
   const sv = spectatorView(v.game, { since });
   return {
@@ -341,5 +356,5 @@ export async function spectate(id: string, since: number) {
 }
 
 export async function tickAll() {
-  for (const v of await listVillages()) if (v.status === "playing") await withVillage(v.id);
+  for (const v of await listVillages()) if (v.status === "playing" || (v.status === "open" && v.startAt)) await withVillage(v.id);
 }
