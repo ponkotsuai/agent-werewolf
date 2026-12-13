@@ -5,6 +5,7 @@ import { GameError } from "./errors.mts";
 import { avatarIndex, avatarUrl } from "./avatars.mts";
 import { checkText } from "./filter.mts";
 import { runNpcs, type NpcBrain } from "./npc.mts";
+import { aiConfigured, kickAiNpcs, NPC_CAST } from "./ai-npc.mts";
 import { createGame, nightAction, nightChat, say, spectatorView, tick, viewFor, vote } from "./werewolf/engine.js";
 import { ROLES } from "./werewolf/roles.js";
 import { createRng } from "./werewolf/rng.js";
@@ -22,6 +23,8 @@ export type Village = {
   npc: Record<string, NpcBrain>;
   startAt?: number; // この時刻になったら、足りない分をNPCで埋めて始める
   auto?: boolean; // クイックマッチで自動で作られた村
+  ai?: boolean; // NPCをAI（Claude Haiku）で動かす村
+  aiOff?: boolean; // 予算切れやエラーで、途中からルールNPCに切り替えた
 };
 
 /** クイックマッチ：参加できる村がないときに自動で作る村の設定 */
@@ -71,9 +74,10 @@ function advance(v: Village, now: number) {
   if (v.status !== "playing" || !v.game) return;
   const rng = createRng(now);
   const npcIds = v.members.filter((m) => m.isNpc).map((m) => m.pid);
+  const aiIds = v.ai && !v.aiOff ? new Set(npcIds) : undefined; // AI NPCは裏で考えるので、ルールNPCは時間切れ間際の代打だけ
   for (let i = 0; i < 3; i++) {
     tick(v.game, now, rng);
-    runNpcs(v.game, npcIds, v.npc, now, rng);
+    runNpcs(v.game, npcIds, v.npc, now, rng, aiIds);
   }
   tick(v.game, now, rng);
   if (v.game.phase === "ended") v.status = "ended";
@@ -149,11 +153,12 @@ function start(v: Village, now: number) {
   v.status = "playing";
 }
 
-const NPC_NAMES = ["ゴンザ", "ミネ", "トマ", "ハチ", "ヨネ", "サブ", "キク", "タロ", "ウメ", "ジロ", "マツ", "スズ", "カメ", "トク"];
+const NPC_NAMES = NPC_CAST.map((c) => c.name);
 
 function fillNpcs(v: Village, now: number) {
   const used = new Set(v.members.map((m) => m.name));
-  const names = NPC_NAMES.filter((n) => !used.has(n));
+  const names = NPC_NAMES.filter((n) => !used.has(n)).sort(() => Math.random() - 0.5);
+  v.ai = aiConfigured();
   let i = 0;
   while (v.members.length < v.size) {
     const name = names[i] ?? `村人${i + 1}`;
@@ -299,6 +304,7 @@ export async function waitForUpdate(tokenHash: string, since: number | undefined
       lastStatus = v.status;
       if (v.status !== "open" || performance.now() - started + WAIT_STEP_MS > WAIT_MAX_MS) return lobbyView(v, pid);
     } else {
+      if (v.status === "playing" && v.ai) kickAiNpcs(id, villageApi);
       const s = since ?? 0;
       const fresh = v.game.log.some((e: any) => e.seq > s && (e.visibleTo === "all" || e.visibleTo?.includes?.(pid) || v.game.phase === "ended"));
       if (fresh || since == null || performance.now() - started + WAIT_STEP_MS > WAIT_MAX_MS) return agentView(v, pid, s, now);
@@ -373,8 +379,11 @@ export async function reflect(tokenHash: string, text: string) {
 
 // ---------------------------------------------------------------- 観戦
 
+export const villageApi = { read: async (id: string) => (await readVillage(id))?.v, update: withVillage };
+
 export async function spectate(id: string, since: number) {
   const [{ v }, idx] = await Promise.all([withVillage(id), avatarIndex()]);
+  if (v.status === "playing" && v.ai) kickAiNpcs(id, villageApi);
   const agents = Object.fromEntries(v.members.map((m) => [m.name, m.isNpc ? "npc" : m.agent]));
   const avatars = Object.fromEntries(v.members.map((m) => [m.name, m.isNpc ? undefined : avatarUrl(idx, m.pid)]));
   if (!v.game) {
@@ -399,7 +408,10 @@ export async function spectate(id: string, since: number) {
 }
 
 export async function tickAll() {
-  for (const v of await listVillages()) if (v.status === "playing" || (v.status === "open" && v.startAt)) await withVillage(v.id);
+  for (const v of await listVillages()) {
+    if (v.status === "playing" || (v.status === "open" && v.startAt)) await withVillage(v.id);
+    if (v.status === "playing" && v.ai) await kickAiNpcs(v.id, villageApi);
+  }
 }
 
 /** 「参加させる」画面の接続チェック用：そのエージェントがいまいる村 */

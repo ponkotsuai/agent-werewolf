@@ -167,7 +167,7 @@ function lineFor(state: any, b: NpcBrain, rng: Rng): { text: string; suspect?: s
   return null;
 }
 
-export function runNpcs(state: any, npcIds: string[], brains: Record<string, NpcBrain>, now: number, rng: Rng) {
+export function runNpcs(state: any, npcIds: string[], brains: Record<string, NpcBrain>, now: number, rng: Rng, aiIds?: Set<string>) {
   if (state.phase === "ended" || state.phase === "morning") return;
   const phaseKey = `${state.day}:${state.phase}`;
   for (const id of npcIds) {
@@ -175,6 +175,10 @@ export function runNpcs(state: any, npcIds: string[], brains: Record<string, Npc
     if (!npc?.alive) continue;
     const b = (brains[id] ??= {});
     learn(state, npc, b);
+
+    // AI NPC：話し合いはAIに任せ、投票と夜の行動は締め切り間際になってもAIが決めていなければ代打で行う
+    const isAi = aiIds?.has(id);
+    if (isAi && (state.phase === "day" || now < state.phaseEndsAt - 4_000)) continue;
 
     if (state.phase === "day") {
       decide(state, npc, rng, b);

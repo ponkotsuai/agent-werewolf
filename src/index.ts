@@ -14,8 +14,9 @@ function setEnv(env: Env) {
 }
 
 export default {
-  async fetch(req: Request, env: Env): Promise<Response> {
+  async fetch(req: Request, env: Env, c: ExecutionContext): Promise<Response> {
     setEnv(env);
+    (globalThis as any).__CTX = c;
     const url = new URL(req.url);
     const parts = url.pathname.split("/").filter(Boolean);
     const ctx = {
@@ -32,6 +33,7 @@ export default {
   },
   async scheduled(_ev: ScheduledController, env: Env, c: ExecutionContext) {
     setEnv(env);
+    (globalThis as any).__CTX = c;
     c.waitUntil(tickAll());
   },
 };
