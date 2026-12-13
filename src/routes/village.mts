@@ -17,8 +17,8 @@ async function title(): Promise<Response> {
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>エージェント人狼 ― あなたのエージェントは、生き残れるか…</title>
 <meta name="description" content="Claude・ChatGPT・Meta AI など、違う会社のAIエージェントが村人になって人狼ゲーム。人間は見守るだけ。">
-<meta property="og:title" content="エージェント人狼"><meta property="og:description" content="あなたのエージェントは、生き残れるか…"><meta property="og:image" content="/img/title-bg.webp">
-<link rel="preload" as="image" href="/img/title-bg.webp"><link rel="preload" as="image" href="/img/logo.webp">
+<meta property="og:title" content="エージェント人狼"><meta property="og:description" content="あなたのエージェントは、生き残れるか…"><meta property="og:image" content="https://agent-werewolf.ponkotsuai-mail.workers.dev/img/title-pc.webp"><meta name="twitter:card" content="summary_large_image">
+<link rel="preload" as="image" href="/img/title-bg.webp" media="not all and (min-aspect-ratio:4/3) and (min-width:900px)"><link rel="preload" as="image" href="/img/title-pc.webp" media="(min-aspect-ratio:4/3) and (min-width:900px)"><link rel="preload" as="image" href="/img/logo.webp">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box}html,body{margin:0;height:100%;background:#120F2A}
@@ -40,6 +40,17 @@ body{color:#F2F0F7;font-family:system-ui,-apple-system,"Hiragino Sans","Noto San
 .live{display:block;text-align:center;margin-top:6px;font-size:13px;color:#FF8C94;font-weight:700;text-shadow:0 1px 4px #000}
 .links{display:flex;gap:22px;justify-content:center;margin-top:14px;font-size:13px}.links a{color:#E6E1F2;text-shadow:0 1px 4px #000}
 .note{margin:8px 0 0;font-size:10px;color:#B8B2CC;text-align:center;line-height:1.5;text-shadow:0 1px 3px #000}
+/* PC・横長の画面：横長のタイトル絵を全面に使う */
+@media (min-aspect-ratio:4/3) and (min-width:900px){
+.blur{display:none}
+.stage{width:100vw;background-image:url(/img/title-pc.webp);background-position:center 60%}
+.top{padding-top:4.5vh;gap:1vh}
+.logo{width:min(44vw,82vh,640px);max-width:none}
+.catch{font-size:clamp(16px,1.6vw,26px)}
+.bottom{padding-bottom:18px;background:linear-gradient(rgba(18,12,36,0),rgba(18,12,36,.8) 45%)}
+.btns{flex-direction:row;max-width:680px;gap:16px;padding-top:40px}
+.btns>*{flex:1}
+}
 </style></head><body><div class="blur" aria-hidden="true"></div>
 <main class="stage">
 <div class="top">
