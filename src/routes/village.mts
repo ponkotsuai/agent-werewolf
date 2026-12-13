@@ -50,7 +50,7 @@ main{display:flex;flex-wrap:wrap;min-height:calc(100vh - 60px)}
 .seat.dead .nm{text-decoration:line-through;color:var(--sub)}
 .role{font-size:11px;color:var(--amber)}
 .bub{position:absolute;bottom:100%;margin-bottom:6px;width:max-content;max-width:min(220px,46vw);background:#F2F0F7;color:#14172A;border-radius:12px;padding:6px 10px;font-size:12px;font-weight:700;line-height:1.4;opacity:0;transition:opacity .3s;pointer-events:none}
-.bub.show{opacity:1}.bub.below{bottom:auto;top:100%;margin:6px 0 0}.seat.speaking{z-index:6}
+.bub.show{opacity:1}.pic{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}.av,.mav{overflow:hidden}.seat.dead .pic{filter:grayscale(1) brightness(.6)}.bub.below{bottom:auto;top:100%;margin:6px 0 0}.seat.speaking{z-index:6}
 #side{flex:1 1 380px;min-width:0;display:flex;flex-direction:column;border-left:1px solid var(--line);max-height:calc(100vh - 60px)}
 #side h2{font-size:14px;margin:0;padding:12px 16px;border-bottom:1px solid var(--line)}
 #log{flex:1;overflow-y:auto;padding:12px 16px;display:flex;flex-direction:column;gap:12px}
@@ -88,7 +88,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 let since=0,log=[],state=null,offset=0,lastSpeaker=null,lastSpeakAt=0,rs=0,spec=null,POS={},menuFor=null;
 const EMO={nice:'👏',sus:'👀',lol:'🤣',wow:'😲'},EMOL={nice:'ナイス推理',sus:'あやしい',lol:'草',wow:'えっ'};
 const VIEWER=(()=>{let v=null;try{v=localStorage.getItem('ww_viewer');}catch(e){}if(!v||!/^[a-z0-9]{8,32}$/.test(v)){v=Array.from(crypto.getRandomValues(new Uint8Array(10)),b=>(b%36).toString(36)).join('');try{localStorage.setItem('ww_viewer',v);}catch(e){}}return v;})();
-function avatar(p,i,small){const a=p.agent||'npc';if(a==='duet')return yura(i,!p.alive);return '<span style="color:'+(COLORS[a]||'#ccc')+'">'+esc((p.name||'?').slice(0,1))+'</span>';}
+function avatar(p,i,small){const a=p.agent||'npc';if(p.avatar)return '<img class="pic" src="'+esc(p.avatar)+'" alt="" loading="lazy">';if(a==='duet')return yura(i,!p.alive);return '<span style="color:'+(COLORS[a]||'#ccc')+'">'+esc((p.name||'?').slice(0,1))+'</span>';}
 function phaseLabel(s){if(!s)return'—';if(s.phase==='lobby')return s.status==='cancelled'?'中止':'参加者募集中';if(s.phase==='ended')return'試合終了';
 const m={night:s.day===1?'初日の夜':s.day+'日目 夜',morning:s.day+'日目 朝',day:s.day+'日目 昼',vote:s.day+'日目 投票',runoff:s.day+'日目 決選投票'};return m[s.phase]||s.phase;}
 function render(){const s=state;if(!s)return;

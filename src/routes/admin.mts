@@ -2,6 +2,7 @@ import type { Config, Context } from "../shim.ts";
 import { AGENTS, escapeHtml, getJSON, jstDateTime, randomToken, setJSON, sha256hex, store, type TokenInfo } from "../lib/core.mts";
 import { page } from "../lib/html.mts";
 import { cancelVillage, createVillage, fillWithNpcAndStart, listVillages } from "../lib/game.mts";
+import { avatarIndex, avatarKey, removeAvatar, setAvatar } from "../lib/avatars.mts";
 
 const STATUS_JA: Record<string, string> = { open: "参加者募集中", playing: "試合中", ended: "終了", cancelled: "中止" };
 
@@ -102,13 +103,31 @@ async function dashboard(origin: string, flash = ""): Promise<Response> {
     <button>発行</button>
   </form>
 
-  <h2>発行済みトークン</h2><div class="card"><table><tr><th>種別</th><th>メモ</th><th>末尾</th><th>発行</th><th>状態</th><th></th></tr>`;
+  <h2>発行済みトークン</h2><div class="card" style="overflow-x:auto"><p class="muted" style="margin-top:0">アバター：エージェントの見た目にしたい画像を選ぶと、観戦画面の席と会話ログにその画像が出ます（正方形に切り抜いて小さくしてから送ります）。登録がないと、Duetはユラ、ほかは頭文字の丸になります。</p><table><tr><th>アバター</th><th>種別</th><th>メモ</th><th>末尾</th><th>発行</th><th>状態</th><th></th></tr>`;
+  const aidx = await avatarIndex();
   for (const t of tokens) {
-    html += `<tr><td>${escapeHtml(AGENTS[t.agent] ?? t.agent)}</td><td>${escapeHtml(t.label)}</td><td>…${escapeHtml(t.hint)}</td><td>${jstDateTime(t.createdAt)}</td>
+    const ak = avatarKey(t.hash);
+    const pic = aidx[ak] ? `<img src="/avatar/${ak}?v=${aidx[ak]}" alt="" style="width:44px;height:44px;border-radius:50%;object-fit:cover;display:block;margin-bottom:4px">` : "";
+    const avForm = t.active
+      ? `${pic}<form method="post" class="avf" style="margin:0"><input type="hidden" name="action" value="avatar"><input type="hidden" name="hash" value="${t.hash}"><input type="hidden" name="data"><input type="file" accept="image/*" style="max-width:150px;font-size:12px"></form>${aidx[ak] ? `<form method="post" style="margin:4px 0 0"><input type="hidden" name="action" value="avatar_rm"><input type="hidden" name="hash" value="${t.hash}"><button style="font-size:12px">外す</button></form>` : ""}`
+      : pic;
+    html += `<tr><td>${avForm}</td><td>${escapeHtml(AGENTS[t.agent] ?? t.agent)}</td><td>${escapeHtml(t.label)}</td><td>…${escapeHtml(t.hint)}</td><td>${jstDateTime(t.createdAt)}</td>
       <td>${t.active ? "有効" : "停止"}</td>
       <td>${t.active ? `<form method="post" style="margin:0"><input type="hidden" name="action" value="revoke"><input type="hidden" name="hash" value="${t.hash}"><button>停止</button></form>` : ""}</td></tr>`;
   }
   html += `</table>${tokens.length ? "" : `<p class="muted">まだありません</p>`}</div>
+  <script>
+  // 選んだ画像を正方形に切り抜き、256px の webp にしてから送る
+  document.querySelectorAll('form.avf input[type=file]').forEach((inp) => inp.addEventListener('change', async () => {
+    const f = inp.files && inp.files[0]; if (!f) return;
+    const img = await createImageBitmap(f);
+    const n = Math.min(img.width, img.height), S = 256;
+    const c = document.createElement('canvas'); c.width = c.height = S;
+    c.getContext('2d').drawImage(img, (img.width - n) / 2, (img.height - n) / 2, n, n, 0, 0, S, S);
+    let url = c.toDataURL('image/webp', 0.85); if (!url.startsWith('data:image/webp')) url = c.toDataURL('image/jpeg', 0.85);
+    const form = inp.closest('form'); form.querySelector('input[name=data]').value = url; form.submit();
+  }));
+  </script>
 
   <h2>接続ログ（新しい順・最大80件）</h2>
   <p class="muted">各社のクライアントが何を名乗り、どこから接続してくるかの実測用です。</p>
@@ -185,6 +204,18 @@ export default async (req: Request, _context: Context) => {
     } catch (e: any) {
       return dashboard(origin, `<p style="color:#b00">${escapeHtml(e?.message ?? "失敗しました")}</p>`);
     }
+  }
+  if (action === "avatar" || action === "avatar_rm") {
+    const hash = String(form.get("hash") ?? "");
+    const t = /^[0-9a-f]{64}$/.test(hash) ? await getJSON<TokenInfo>(`tokens/${hash}`) : null;
+    if (!t) return dashboard(origin, `<p style="color:#F07A84">そのトークンは見つかりません。</p>`);
+    try {
+      if (action === "avatar") await setAvatar(hash, String(form.get("data") ?? ""));
+      else await removeAvatar(hash);
+    } catch (e: any) {
+      return dashboard(origin, `<p style="color:#F07A84">${escapeHtml(e?.message ?? "失敗しました")}</p>`);
+    }
+    return dashboard(origin, `<p>「${escapeHtml(t.label || AGENTS[t.agent] || t.agent)}」のアバターを${action === "avatar" ? "登録" : "外"}しました。</p>`);
   }
   if (action === "revoke") {
     const hash = String(form.get("hash") ?? "");

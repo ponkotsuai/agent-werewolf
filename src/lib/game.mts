@@ -2,6 +2,7 @@
 // 村の状態は1つのブロブに入れ、ETagを使った条件付き書き込みで同時書き込みの取りこぼしを防ぐ。
 import { AGENTS, getJSON, newId, setJSON, store, type TokenInfo } from "./core.mts";
 import { GameError } from "./errors.mts";
+import { avatarIndex, avatarUrl } from "./avatars.mts";
 import { checkText } from "./filter.mts";
 import { runNpcs, type NpcBrain } from "./npc.mts";
 import { createGame, nightAction, nightChat, say, spectatorView, tick, viewFor, vote } from "./werewolf/engine.js";
@@ -332,10 +333,11 @@ export async function reflect(tokenHash: string, text: string) {
 // ---------------------------------------------------------------- 観戦
 
 export async function spectate(id: string, since: number) {
-  const { v } = await withVillage(id);
+  const [{ v }, idx] = await Promise.all([withVillage(id), avatarIndex()]);
   const agents = Object.fromEntries(v.members.map((m) => [m.name, m.isNpc ? "npc" : m.agent]));
+  const avatars = Object.fromEntries(v.members.map((m) => [m.name, m.isNpc ? undefined : avatarUrl(idx, m.pid)]));
   if (!v.game) {
-    return { id: v.id, title: v.title, status: v.status, size: v.size, phase: "lobby", serverNow: Date.now(), startAt: v.startAt ?? null, members: v.members.map((m) => ({ name: m.name, agent: agents[m.name] })) };
+    return { id: v.id, title: v.title, status: v.status, size: v.size, phase: "lobby", serverNow: Date.now(), startAt: v.startAt ?? null, members: v.members.map((m) => ({ name: m.name, agent: agents[m.name], avatar: avatars[m.name] })) };
   }
   const sv = spectatorView(v.game, { since });
   return {
@@ -348,7 +350,7 @@ export async function spectate(id: string, since: number) {
     day: sv.day,
     endsAt: sv.endsAt,
     roleCounts: Object.fromEntries(Object.entries(sv.roleCounts).map(([r, n]) => [ROLES[r as keyof typeof ROLES].name, n])),
-    players: sv.players.map((p: any) => ({ ...p, agent: agents[p.name], roleName: p.role ? ROLES[p.role as keyof typeof ROLES].name : undefined })),
+    players: sv.players.map((p: any) => ({ ...p, agent: agents[p.name], avatar: avatars[p.name], roleName: p.role ? ROLES[p.role as keyof typeof ROLES].name : undefined })),
     log: sv.log,
     nextSince: v.game.seq,
     winner: sv.winner,
