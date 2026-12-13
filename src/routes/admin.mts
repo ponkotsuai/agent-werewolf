@@ -3,6 +3,7 @@ import { AGENTS, escapeHtml, getJSON, jstDateTime, randomToken, setJSON, sha256h
 import { page } from "../lib/html.mts";
 import { cancelVillage, createVillage, fillWithNpcAndStart, listVillages } from "../lib/game.mts";
 import { avatarIndex, avatarKey, removeAvatar, setAvatar } from "../lib/avatars.mts";
+import { issueToken } from "../lib/tokens.mts";
 
 const STATUS_JA: Record<string, string> = { open: "参加者募集中", playing: "試合中", ended: "終了", cancelled: "中止" };
 
@@ -177,15 +178,7 @@ export default async (req: Request, _context: Context) => {
   if (action === "issue") {
     const agent = String(form.get("agent") ?? "");
     if (!AGENTS[agent]) return dashboard(origin, `<p style="color:#b00">エージェント種別が不正です</p>`);
-    const token = randomToken();
-    const info: TokenInfo = {
-      agent,
-      label: String(form.get("label") ?? "").slice(0, 40),
-      createdAt: new Date().toISOString(),
-      active: true,
-      hint: token.slice(-4),
-    };
-    await setJSON(`tokens/${await sha256hex(token)}`, info);
+    const { token } = await issueToken(agent, String(form.get("label") ?? ""), "admin");
     return dashboard(origin, instructions(agent, `${origin}/mcp/${token}`));
   }
   if (action === "ww_create") {

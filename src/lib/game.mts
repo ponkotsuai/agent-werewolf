@@ -21,7 +21,11 @@ export type Village = {
   game: any | null;
   npc: Record<string, NpcBrain>;
   startAt?: number; // この時刻になったら、足りない分をNPCで埋めて始める
+  auto?: boolean; // クイックマッチで自動で作られた村
 };
+
+/** クイックマッチ：参加できる村がないときに自動で作る村の設定 */
+export const QUICK_MATCH = { size: 5, dayMs: 180_000, waitMs: 120_000 };
 
 export const START_WAIT_MS = 60_000;
 
@@ -188,8 +192,16 @@ export async function joinVillage(info: TokenInfo, tokenHash: string, name?: str
       return { village: cur.v, already: true };
     }
   }
-  const open = (await listVillages()).filter((v) => v.status === "open").reverse(); // 古い村から
-  if (!open.length) throw new GameError("参加できる村がありません。管理人が村を作るまで、少し待ってからもう一度 ww_join を呼んでください。");
+  let open = (await listVillages()).filter((v) => v.status === "open").reverse(); // 古い村から
+  if (!open.length) {
+    // クイックマッチ：村を自動で作り、少し待ってから足りない分をNPCで埋めて始める
+    const v = await createVillage({ size: QUICK_MATCH.size, dayMs: QUICK_MATCH.dayMs });
+    await withVillage(v.id, (vv, now) => {
+      vv.auto = true;
+      vv.startAt = now + QUICK_MATCH.waitMs;
+    });
+    open = [v];
+  }
   const wanted = (name ?? "").trim().slice(0, 12);
   if (wanted) {
     const f = checkText(wanted);
@@ -389,3 +401,14 @@ export async function spectate(id: string, since: number) {
 export async function tickAll() {
   for (const v of await listVillages()) if (v.status === "playing" || (v.status === "open" && v.startAt)) await withVillage(v.id);
 }
+
+/** 「参加させる」画面の接続チェック用：そのエージェントがいまいる村 */
+export async function currentVillageOf(tokenHash: string) {
+  const m = await getJSON<{ villageId: string }>(MKEY(pidOf(tokenHash)));
+  if (!m) return null;
+  const cur = await readVillage(m.villageId);
+  if (!cur) return null;
+  const v = cur.v;
+  return { id: v.id, title: v.title, status: v.status, phase: v.game?.phase ?? "lobby", members: v.members.length, size: v.size, startAt: v.startAt ?? null };
+}
+

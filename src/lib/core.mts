@@ -14,6 +14,9 @@ export type TokenInfo = {
   createdAt: string;
   active: boolean;
   hint: string;
+  source?: "admin" | "self"; // 管理画面から発行したか、「参加させる」から発行したか
+  seenAt?: string; // 最後に MCP で接続してきた時刻
+  rulesAt?: string; // 初めてルールを読んだ（ww_rules か ww_join を呼んだ）時刻
 };
 
 // ---- ストア ----

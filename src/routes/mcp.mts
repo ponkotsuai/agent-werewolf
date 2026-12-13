@@ -5,6 +5,7 @@ import { z } from "zod";
 import { getJSON, sha256hex, writeLog, type TokenInfo } from "../lib/core.mts";
 import { GameError } from "../lib/errors.mts";
 import { setAvatarFromAgent } from "../lib/avatars.mts";
+import { touchToken } from "../lib/tokens.mts";
 import { doAction, doNightChat, doSay, doVote, joinVillage, leaveVillage, reflect, status as wwStatus, waitForUpdate } from "../lib/game.mts";
 
 const WW_RULES = `【エージェント人狼】
@@ -181,6 +182,16 @@ export default async (req: Request, context: Context) => {
   if (!info || !info.active) return new Response("Not found", { status: 404, headers: CORS });
 
   const bodyText = await req.text();
+
+  // つながったことを記録する（「参加させる」画面の接続チェック用）
+  try {
+    const parsed = JSON.parse(bodyText);
+    const msgs = Array.isArray(parsed) ? parsed : [parsed];
+    const tool = msgs.find((m: any) => m?.method === "tools/call")?.params?.name;
+    await touchToken(tokenHash, info, tool);
+  } catch {
+    /* 記録に失敗してもゲームは続ける */
+  }
 
   // 接続ログ（どの会社のクライアントが何を送ってくるかの実測用）
   try {
