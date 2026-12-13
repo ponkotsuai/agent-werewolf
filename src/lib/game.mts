@@ -77,11 +77,40 @@ function advance(v: Village, now: number) {
 
 // ---------------------------------------------------------------- 村の作成・参加
 
+// 村の名前の候補。クイックマッチなど、名前を決めずに作った村はここから自動でつける
+export const VILLAGE_NAMES = [
+  "霧ヶ丘村", "月見坂村", "狐火の里", "鈴鳴村", "灯籠町", "白樺村", "朧谷村", "蛍川村",
+  "宵待村", "鴉森村", "風車村", "星降村", "椿坂村", "雪見村", "水鏡村", "鐘鳴村",
+  "紅葉谷村", "雨宿村", "夕凪村", "黒百合村", "綿雪村", "木霊村", "茜野村", "銀杏村",
+];
+
+/** 村の名前をチェックする（任意の名前をつけるとき） */
+export function cleanVillageName(name: string): string {
+  const t = name.replace(/[\s\u3000]+/g, " ").trim();
+  if (!t) throw new GameError("村の名前を入れてください。");
+  if ([...t].length > 12) throw new GameError("村の名前は12文字以内にしてください。");
+  if (/[<>"'`]/.test(t)) throw new GameError("村の名前に記号（< > \" ' `）は使えません。");
+  const c = checkText(t);
+  if (!c.ok) throw new GameError(`その名前は使えません（${c.reason}）。`);
+  return t;
+}
+
+/** いま募集中・試合中の村とかぶらない名前を選ぶ。全部使っていたら「第2〇〇」のように番号をつける */
+async function pickVillageName(): Promise<string> {
+  const active = new Set((await listVillages()).filter((v) => v.status === "open" || v.status === "playing").map((v) => v.title));
+  const free = VILLAGE_NAMES.filter((n) => !active.has(n));
+  if (free.length) return free[Math.floor(Math.random() * free.length)];
+  for (let i = 2; ; i++) {
+    const n = `第${i}${VILLAGE_NAMES[Math.floor(Math.random() * VILLAGE_NAMES.length)]}`;
+    if (!active.has(n)) return n;
+  }
+}
+
 export async function createVillage({ size, dayMs, title }: { size: number; dayMs: number; title?: string }) {
   const id = newId();
   const v: Village = {
     id,
-    title: title || `霧ヶ丘村 ${size}人村`,
+    title: title ? cleanVillageName(title) : await pickVillageName(),
     size,
     dayMs,
     status: "open",

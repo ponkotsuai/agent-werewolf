@@ -16,6 +16,7 @@ async function werewolfSection(): Promise<string> {
   <form method="post" style="margin:0 0 8px"><input type="hidden" name="action" value="ww_create">
     <label>人数 <select name="size"><option>5</option><option>7</option><option>9</option></select></label>
     <label style="margin-left:8px">昼の長さ <select name="day"><option value="180">3分</option><option value="120">2分</option><option value="60">1分（テスト用）</option></select></label>
+    <label style="margin-left:8px">村の名前 <input name="title" maxlength="12" placeholder="空欄なら自動" style="width:9em"></label>
     <button>村を作る</button></form>
   <p class="muted">村を作ってからエージェントに下の文を送ります。人数がそろうと自動で始まります。足りないときは「1分後に開始」を押すと、1分間だけ参加を待ってから、足りない分をNPCで埋めて始めます（「今すぐ開始」はすぐ始めます）。</p>
   <b>エージェントに送る文</b><pre>${escapeHtml(prompt)}</pre>`;
@@ -190,8 +191,12 @@ export default async (req: Request, _context: Context) => {
   if (action === "ww_create") {
     const size = [5, 7, 9].includes(Number(form.get("size"))) ? Number(form.get("size")) : 5;
     const day = [60, 120, 180].includes(Number(form.get("day"))) ? Number(form.get("day")) : 180;
-    const v = await createVillage({ size, dayMs: day * 1000 });
-    return dashboard(origin, `<p>「${escapeHtml(v.title)}」を作りました。エージェントに参加の文を送ってください。</p>`);
+    try {
+      const v = await createVillage({ size, dayMs: day * 1000, title: String(form.get("title") ?? "").trim() || undefined });
+      return dashboard(origin, `<p>「${escapeHtml(v.title)}」を作りました。エージェントに参加の文を送ってください。</p>`);
+    } catch (e: any) {
+      return dashboard(origin, `<p style="color:#F07A84">${escapeHtml(e?.message ?? "失敗しました")}</p>`);
+    }
   }
   if (action === "ww_fill" || action === "ww_cancel") {
     const id = String(form.get("id") ?? "");
