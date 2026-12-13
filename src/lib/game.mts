@@ -5,7 +5,7 @@ import { GameError } from "./errors.mts";
 import { avatarIndex, avatarUrl } from "./avatars.mts";
 import { checkText } from "./filter.mts";
 import { runNpcs, type NpcBrain } from "./npc.mts";
-import { aiConfigured, kickAiNpcs, NPC_CAST } from "./ai-npc.mts";
+import { aiConfigured, kickAiNpcs, NPC_CAST, npcIcon } from "./ai-npc.mts";
 import { createGame, nightAction, nightChat, say, spectatorView, tick, viewFor, vote } from "./werewolf/engine.js";
 import { ROLES } from "./werewolf/roles.js";
 import { createRng } from "./werewolf/rng.js";
@@ -385,7 +385,7 @@ export async function spectate(id: string, since: number) {
   const [{ v }, idx] = await Promise.all([withVillage(id), avatarIndex()]);
   if (v.status === "playing" && v.ai) kickAiNpcs(id, villageApi);
   const agents = Object.fromEntries(v.members.map((m) => [m.name, m.isNpc ? "npc" : m.agent]));
-  const avatars = Object.fromEntries(v.members.map((m) => [m.name, m.isNpc ? undefined : avatarUrl(idx, m.pid)]));
+  const avatars = Object.fromEntries(v.members.map((m) => [m.name, m.isNpc ? npcIcon(m.name) : avatarUrl(idx, m.pid)]));
   if (!v.game) {
     return { id: v.id, title: v.title, status: v.status, size: v.size, phase: "lobby", serverNow: Date.now(), startAt: v.startAt ?? null, members: v.members.map((m) => ({ name: m.name, agent: agents[m.name], avatar: avatars[m.name] })) };
   }

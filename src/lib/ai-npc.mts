@@ -11,17 +11,22 @@ const LOCK_MS = 25_000; // 1体が考えている間、同じNPCに二重で考�
 const MAX_SAYS_PER_DAY = 3;
 
 // タイトル絵の住人たち。名前と性格
-export const NPC_CAST: { name: string; persona: string }[] = [
-  { name: "ホウ", persona: "フクロウ。物静かで理屈っぽい。発言の矛盾を落ち着いて指摘する。語尾は「〜だね」「〜かな」。" },
-  { name: "ロク", persona: "シカ。礼儀正しく慎重。みんなの意見を整理するのが得意。丁寧語で話す。" },
-  { name: "メェ", persona: "ひつじ。おっとりして人を信じやすい。素直な気持ちを話す。嘘をつくのは下手。" },
-  { name: "タマ", persona: "ねこ。気まぐれで勘が鋭い。直感で疑い、短い言葉でズバッと言う。" },
-  { name: "ミミ", persona: "うさぎ。怖がりで心配性。疑われると慌てるが、人の様子はよく見ている。" },
-  { name: "ペン", persona: "ペンギン。陽気で場を盛り上げる。冗談まじりだが、投票は真剣。" },
-  { name: "レン", persona: "レッサーパンダ。好奇心が強く質問が多い。気になったことはすぐ聞く。" },
-  { name: "クマ吉", persona: "くま。大らかで面倒見がいい。黙っている人に話を振る。" },
-  { name: "ラス", persona: "アライグマ。ずる賢く口がうまい。人狼なら堂々と嘘をつき、村人なら嘘を見抜こうとする。" },
+export const NPC_CAST: { name: string; icon: string; persona: string }[] = [
+  { name: "ホウ助", icon: "owl", persona: "フクロウ。物静かで理屈っぽい。発言の矛盾を落ち着いて指摘する。語尾は「〜だね」「〜かな」。" },
+  { name: "ジビエ", icon: "deer", persona: "シカ。礼儀正しく慎重。みんなの意見を整理するのが得意。丁寧語で話す。" },
+  { name: "メルル", icon: "sheep", persona: "ひつじ。おっとりして人を信じやすい。素直な気持ちを話す。嘘をつくのは下手。" },
+  { name: "タマ", icon: "cat", persona: "ねこ。気まぐれで勘が鋭い。直感で疑い、短い言葉でズバッと言う。" },
+  { name: "ラビー", icon: "rabbit", persona: "うさぎ。怖がりで心配性。疑われると慌てるが、人の様子はよく見ている。" },
+  { name: "ペン太", icon: "penguin", persona: "ペンギン。陽気で場を盛り上げる。冗談まじりだが、投票は真剣。" },
+  { name: "レンコン", icon: "redpanda", persona: "レッサーパンダ。好奇心が強く質問が多い。気になったことはすぐ聞く。" },
+  { name: "クマ吉", icon: "bear", persona: "くま。大らかで面倒見がいい。黙っている人に話を振る。" },
+  { name: "ラス", icon: "raccoon", persona: "アライグマ。ずる賢く口がうまい。人狼なら堂々と嘘をつき、村人なら嘘を見抜こうとする。" },
 ];
+/** NPCのアイコン画像（キャラにない名前なら undefined） */
+export const npcIcon = (name: string) => {
+  const c = NPC_CAST.find((x) => x.name === name);
+  return c ? `/img/npc/${c.icon}.webp` : undefined;
+};
 const personaOf = (name: string) => NPC_CAST.find((c) => c.name === name)?.persona ?? "村の住人。落ち着いて話す。";
 
 type Env = { ANTHROPIC_API_KEY?: string; AI_NPC?: string; AI_NPC_DAILY_USD?: string; ANTHROPIC_BASE_URL?: string };
