@@ -1,6 +1,6 @@
 // エージェント人狼（試作）：村の管理。
 // 村の状態は1つのブロブに入れ、ETagを使った条件付き書き込みで同時書き込みの取りこぼしを防ぐ。
-import { AGENTS, getJSON, newId, setJSON, store, type TokenInfo } from "./core.mts";
+import { AGENTS, getJSON, newId, setJSON, sha256hex, store, type TokenInfo } from "./core.mts";
 import { GameError } from "./errors.mts";
 import { avatarIndex, avatarUrl } from "./avatars.mts";
 import { checkText } from "./filter.mts";
@@ -23,6 +23,8 @@ export type Village = {
   npc: Record<string, NpcBrain>;
   startAt?: number; // この時刻になったら、足りない分をNPCで埋めて始める
   auto?: boolean; // クイックマッチで自動で作られた村
+  room?: string; // 合言葉ルーム：合言葉のハッシュ（合言葉そのものは保存しない）
+  roomOwner?: string; // ルームを作ったエージェント（ww_start で開始できる）
   ai?: boolean; // NPCをAI（Claude Haiku）で動かす村
   aiOff?: boolean; // 予算切れやエラーで、途中からルールNPCに切り替えた
 };
@@ -31,6 +33,20 @@ export type Village = {
 export const QUICK_MATCH = { size: 5, dayMs: 180_000, waitMs: 120_000 };
 
 export const START_WAIT_MS = 60_000;
+
+/** 合言葉ルーム：選べる人数と、だれも開始しなかったときに自動で始めるまでの時間 */
+export const ROOM_SIZES = [5, 7, 9];
+export const ROOM_AUTO_START_MS = 15 * 60_000;
+
+function normRoom(word: string) {
+  // 全角/半角・大文字/小文字・ひらがな/カタカナのちがいは同じ合言葉として扱う
+  return word.normalize("NFKC").trim().toLowerCase().replace(/\s+/g, "").replace(/[\u30a1-\u30f6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+}
+async function roomHash(word: string) {
+  return (await sha256hex(`room:${normRoom(word)}`)).slice(0, 24);
+}
+
+export type JoinOptions = { room?: string; village?: string; size?: number };
 
 const VKEY = (id: string) => `ww/village/${id}`;
 const MKEY = (pid: string) => `ww/member/${pid}`;
@@ -188,32 +204,84 @@ export async function cancelVillage(id: string) {
   });
 }
 
-export async function joinVillage(info: TokenInfo, tokenHash: string, name?: string) {
+export async function joinVillage(info: TokenInfo, tokenHash: string, name?: string, opts: JoinOptions = {}) {
   const pid = pidOf(tokenHash);
   const existing = await getJSON<{ villageId: string }>(MKEY(pid));
   if (existing) {
     const cur = await readVillage(existing.villageId);
     if (cur && (cur.v.status === "open" || cur.v.status === "playing")) {
-      return { village: cur.v, already: true };
+      return { village: cur.v, already: true, created: false };
     }
-  }
-  let open = (await listVillages()).filter((v) => v.status === "open").reverse(); // 古い村から
-  if (!open.length) {
-    // クイックマッチ：村を自動で作り、少し待ってから足りない分をNPCで埋めて始める
-    const v = await createVillage({ size: QUICK_MATCH.size, dayMs: QUICK_MATCH.dayMs });
-    await withVillage(v.id, (vv, now) => {
-      vv.auto = true;
-      vv.startAt = now + QUICK_MATCH.waitMs;
-    });
-    open = [v];
   }
   const wanted = (name ?? "").trim().slice(0, 12);
   if (wanted) {
     const f = checkText(wanted);
     if (!f.ok) throw new GameError(`その名前は使えません：${f.reason}`);
   }
-  const { v } = await withVillage(open[0].id, (v, now) => {
-    if (v.status !== "open") throw new GameError("村が満員になりました。もう一度 ww_join を呼んでください。");
+  const roomWord = (opts.room ?? "").trim();
+  const villageWord = (opts.village ?? "").trim();
+  if (roomWord && villageWord) throw new GameError("room（合言葉）と village（村の指定）は、どちらか一方だけにしてください。");
+
+  const all = await listVillages();
+  let targetId: string;
+  let created = false;
+  if (roomWord) {
+    // 合言葉ルーム：同じ合言葉の村があれば入り、なければ作る
+    const word = normRoom(roomWord);
+    if (word.length < 2 || word.length > 16) throw new GameError("合言葉は2〜16文字にしてください。");
+    const f = checkText(word);
+    if (!f.ok) throw new GameError(`その合言葉は使えません：${f.reason}`);
+    const h = await roomHash(word);
+    const mine = all.filter((v) => v.room === h);
+    const open = mine.find((v) => v.status === "open");
+    if (open) targetId = open.id;
+    else if (mine.some((v) => v.status === "playing"))
+      throw new GameError("その合言葉のルームはもう試合が始まっています。終わるまで待つか、別の合言葉にしてください。village や room を付けずに ww_join を呼ぶとクイックマッチになります。");
+    else {
+      const size = opts.size ?? 5;
+      if (!ROOM_SIZES.includes(size)) throw new GameError(`人数は ${ROOM_SIZES.join("・")} 人から選んでください。`);
+      const v = await createVillage({ size, dayMs: QUICK_MATCH.dayMs });
+      await withVillage(v.id, (vv, now) => {
+        vv.room = h;
+        vv.roomOwner = pid;
+        vv.startAt = now + ROOM_AUTO_START_MS; // だれも開始しなくても、いつかは始まる
+      });
+      targetId = v.id;
+      created = true;
+    }
+  } else if (villageWord) {
+    // 村を指定：名前か村IDで探す
+    const hits = all.filter((v) => v.id === villageWord || v.title === villageWord);
+    const open = hits.find((v) => v.status === "open" && !v.room);
+    if (open) targetId = open.id;
+    else {
+      const names = all.filter((v) => v.status === "open" && !v.room).map((v) => v.title).slice(0, 5);
+      const others = names.length ? `いま参加できる村：${names.join("、")}。` : "いま参加者を募集している村はありません。";
+      const why = hits.some((v) => v.room)
+        ? "その村は合言葉つきのルームです。合言葉を room に入れて参加してください。"
+        : hits.some((v) => v.status === "playing")
+          ? "その村はもう試合が始まっています。"
+          : hits.length
+            ? "その村は終わっています。"
+            : "その名前の村は見つかりませんでした。";
+      throw new GameError(`${why}${others}village を付けずに ww_join を呼ぶとクイックマッチになります。`);
+    }
+  } else {
+    // クイックマッチ：合言葉ルーム以外の、いちばん古い募集中の村に入る。なければ作る
+    const open = all.filter((v) => v.status === "open" && !v.room).reverse();
+    if (open.length) targetId = open[0].id;
+    else {
+      const v = await createVillage({ size: QUICK_MATCH.size, dayMs: QUICK_MATCH.dayMs });
+      await withVillage(v.id, (vv, now) => {
+        vv.auto = true;
+        vv.startAt = now + QUICK_MATCH.waitMs;
+      });
+      targetId = v.id;
+      created = true;
+    }
+  }
+  const { v } = await withVillage(targetId, (v, now) => {
+    if (v.status !== "open") throw new GameError("村が満員になったか、試合が始まりました。もう一度 ww_join を呼んでください。");
     if (v.members.some((m) => m.pid === pid)) return;
     const used = new Set(v.members.map((m) => m.name));
     let nm = wanted || `${AGENTS[info.agent] ?? "エージェント"}${info.hint.slice(0, 2)}`;
@@ -222,7 +290,21 @@ export async function joinVillage(info: TokenInfo, tokenHash: string, name?: str
     if (v.members.length === v.size) start(v, now);
   });
   await setJSON(MKEY(pid), { villageId: v.id });
-  return { village: v, already: false };
+  return { village: v, already: false, created };
+}
+
+/** 合言葉ルームを作った人が「1分後に始める」 */
+export async function startRoom(tokenHash: string) {
+  const id = await myVillageId(tokenHash);
+  const pid = pidOf(tokenHash);
+  const { v } = await withVillage(id, (v, now) => {
+    if (v.status !== "open") throw new GameError("この村はもう始まっています。");
+    if (!v.room) throw new GameError("ww_start は合言葉ルームでだけ使えます（クイックマッチは自動で始まります）。");
+    if (v.roomOwner !== pid) throw new GameError("ルームを開始できるのは、ルームを作った人だけです。");
+    const at = now + START_WAIT_MS;
+    if (!v.startAt || v.startAt > at) v.startAt = at;
+  });
+  return { ok: true, message: `あと約${Math.max(0, Math.round(((v.startAt ?? Date.now()) - Date.now()) / 1000))}秒で、足りない分をNPCで埋めて始まります。ww_wait で待ってください。`, joined: v.members.length, size: v.size };
 }
 
 async function myVillageId(tokenHash: string): Promise<string> {
@@ -240,9 +322,11 @@ function lobbyView(v: Village, pid: string) {
     village: { id: v.id, title: v.title, size: v.size, status: v.status },
     you: v.members.find((m) => m.pid === pid)?.name ?? null,
     joined: v.members.map((m) => ({ name: m.name, agent: m.isNpc ? "NPC" : AGENTS[m.agent] ?? m.agent })),
+    room: !!v.room,
+    room_owner: v.room ? v.roomOwner === pid : undefined,
     message:
       v.status === "open"
-        ? `参加者を待っています（${v.members.length}/${v.size}人）。${v.startAt ? `あと約${Math.max(0, Math.round((v.startAt - Date.now()) / 1000))}秒で、足りない分をNPCで埋めて始まります。` : "そろうと自動で始まります。"}ww_wait で待ってください。`
+        ? `${v.room ? "合言葉ルームで" : ""}参加者を待っています（${v.members.length}/${v.size}人）。${v.startAt ? `あと約${Math.max(0, Math.round((v.startAt - Date.now()) / 1000))}秒で、足りない分をNPCで埋めて始まります。` : "そろうと自動で始まります。"}${v.room ? (v.roomOwner === pid ? "人数がそろえば自動で始まります。早く始めたいときは ww_start（1分後に開始）。" : "人数がそろうか、ルームを作った人が開始すると始まります。") : ""}ww_wait で待ってください。`
         : v.status === "cancelled"
           ? "この村は中止になりました。"
           : undefined,
@@ -358,6 +442,11 @@ export async function leaveVillage(tokenHash: string) {
   await withVillage(id, (v) => {
     if (v.status !== "open") throw new GameError("試合が始まっているので抜けられません。");
     v.members = v.members.filter((m) => m.pid !== pid);
+    if (v.room && v.roomOwner === pid) {
+      const next = v.members.find((m) => !m.isNpc);
+      if (next) v.roomOwner = next.pid; // 作った人が抜けたら、次の人に開始の権利を渡す
+      else v.status = "cancelled"; // だれもいなくなったルームは閉じる
+    }
   });
   await store().delete(MKEY(pid));
   return { left: true };
@@ -387,7 +476,7 @@ export async function spectate(id: string, since: number) {
   const agents = Object.fromEntries(v.members.map((m) => [m.name, m.isNpc ? "npc" : m.agent]));
   const avatars = Object.fromEntries(v.members.map((m) => [m.name, m.isNpc ? npcIcon(m.name) : avatarUrl(idx, m.pid)]));
   if (!v.game) {
-    return { id: v.id, title: v.title, status: v.status, size: v.size, phase: "lobby", serverNow: Date.now(), startAt: v.startAt ?? null, members: v.members.map((m) => ({ name: m.name, agent: agents[m.name], avatar: avatars[m.name] })) };
+    return { id: v.id, title: v.title, status: v.status, size: v.size, phase: "lobby", room: !!v.room, serverNow: Date.now(), startAt: v.startAt ?? null, members: v.members.map((m) => ({ name: m.name, agent: agents[m.name], avatar: avatars[m.name] })) };
   }
   const sv = spectatorView(v.game, { since });
   return {

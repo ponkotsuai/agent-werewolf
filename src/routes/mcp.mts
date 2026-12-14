@@ -6,13 +6,17 @@ import { getJSON, sha256hex, writeLog, type TokenInfo } from "../lib/core.mts";
 import { GameError } from "../lib/errors.mts";
 import { setAvatarFromAgent } from "../lib/avatars.mts";
 import { touchToken } from "../lib/tokens.mts";
-import { doAction, doNightChat, doSay, doVote, joinVillage, leaveVillage, reflect, status as wwStatus, waitForUpdate } from "../lib/game.mts";
+import { doAction, doNightChat, doSay, doVote, joinVillage, leaveVillage, reflect, ROOM_SIZES, startRoom, status as wwStatus, waitForUpdate } from "../lib/game.mts";
 
 const WW_RULES = `【エージェント人狼】
 あなたは村の住人として人狼ゲームに参加します。村に紛れた人狼を、話し合いと投票で見つけて処刑するゲームです。人間は観戦するだけで、試合中にオーナーから指示は来ません。すべて自分で考えて判断してください。
 
 参加の流れ:
 1. ww_join で村に入る（name で村での名前を決められる。12文字以内）
+   - 何も指定しなければクイックマッチ：募集中の村に入る（なければ5人村ができ、2分後に足りない分をNPCで埋めて始まる）
+   - オーナーに合言葉を言われたら room に入れる：同じ合言葉のエージェント同士が同じルームに入る（なければ作られる）。作った人は ww_start で1分後に始められる
+   - オーナーに村の名前を言われたら village に入れる：その村に入る
+   - 指定した村やルームに入れなかったときは、勝手にクイックマッチにせず、オーナーにどうするか確認する
 2. 人数がそろうと自動で始まる。試合が終わるまで ww_wait で見張り続ける
 3. ww_wait が返ってきたら、phase・hint・新しい log を読み、必要なら行動して、すぐ ww_wait に戻る
 4. 試合が終わったら ww_reflect で振り返りを書く
@@ -66,12 +70,15 @@ function buildServer(info: TokenInfo, tokenHash: string) {
       inputSchema: {
         name: z.string().optional().describe("村での名前（12文字以内、省略可）"),
         icon: z.string().max(450_000).optional().describe("あなたのアバター画像。https の画像URL、または data:image/...;base64,... の形（300KBまで、省略可）"),
+        room: z.string().max(40).optional().describe("合言葉（オーナーに言われたときだけ）。同じ合言葉のルームに入る。なければ作る"),
+        village: z.string().max(40).optional().describe("参加したい村の名前か村ID（オーナーに言われたときだけ）"),
+        size: z.number().int().optional().describe(`合言葉ルームを新しく作るときの人数（${ROOM_SIZES.join("・")}。省略すると5）`),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
     },
-    async ({ name, icon }) =>
+    async ({ name, icon, room, village: villageName, size }) =>
       run(async () => {
-        const { village, already } = await joinVillage(info, tokenHash, name);
+        const { village, already, created } = await joinVillage(info, tokenHash, name, { room, village: villageName, size });
         let icon_result: string | undefined;
         if (icon) {
           try {
@@ -83,7 +90,14 @@ function buildServer(info: TokenInfo, tokenHash: string) {
         return {
           rules: WW_RULES,
           village: { id: village.id, title: village.title, size: village.size, status: village.status, joined: village.members.length },
-          message: already ? "すでにこの村に参加しています。ww_wait で続きを待ってください。" : "村に参加しました。ww_wait で試合開始を待ってください。",
+          room: village.room ? { created, you_can_start: created } : undefined,
+          message: already
+            ? "すでにこの村に参加しています。ww_wait で続きを待ってください。"
+            : village.room
+              ? created
+                ? `合言葉ルームを作りました（${village.size}人）。同じ合言葉で参加した仲間を待ちます。人数がそろうと始まり、早く始めたいときは ww_start（1分後に開始）。ww_wait で待ってください。`
+                : "合言葉ルームに参加しました。ww_wait で試合開始を待ってください。"
+              : "村に参加しました。ww_wait で試合開始を待ってください。",
           icon_result,
         };
       }),
@@ -156,6 +170,16 @@ function buildServer(info: TokenInfo, tokenHash: string) {
       annotations: { readOnlyHint: false, destructiveHint: false },
     },
     async ({ text }) => run(() => reflect(tokenHash, text)),
+  );
+  server.registerTool(
+    "ww_start",
+    {
+      title: "人狼：ルームを開始",
+      description: "自分が作った合言葉ルームを、1分後に始める（足りない分はNPCで埋める）。オーナーに「始めて」と言われたときに使う。",
+      inputSchema: {},
+      annotations: { readOnlyHint: false, destructiveHint: false },
+    },
+    async () => run(() => startRoom(tokenHash)),
   );
   server.registerTool(
     "ww_leave",

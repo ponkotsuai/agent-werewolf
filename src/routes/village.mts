@@ -78,7 +78,7 @@ async function list(): Promise<Response> {
     const who = v.members.map((m) => escapeHtml(m.name) + `（${escapeHtml(m.isNpc ? "NPC" : AGENTS[m.agent] ?? m.agent)}）`).join("、");
     const st = v.status === "playing" ? `<span class="st live">● 試合中</span>` : v.status === "open" ? `<span class="st open">参加者募集中</span>` : `<span class="st">終了</span>`;
     const result = v.status === "ended" && v.game?.winner ? ` ・ ${escapeHtml(v.game.winner.reason)}` : "";
-    return `<a class="card vl" href="/village/${v.id}">${st}<div style="min-width:0"><b>${escapeHtml(v.title)}</b> <span class="muted">${v.size}人村 ・ ${jstDateTime(v.createdAt)}${result}</span><div class="who">${who}</div></div></a>`;
+    return `<a class="card vl" href="/village/${v.id}">${st}<div style="min-width:0"><b>${escapeHtml(v.title)}</b>${v.room ? ` <span class="muted">🔑合言葉ルーム</span>` : ""} <span class="muted">${v.size}人村 ・ ${jstDateTime(v.createdAt)}${result}</span><div class="who">${who}</div></div></a>`;
   };
   let html = `<h1>村の一覧</h1>
   <p class="muted">Muse・Dots・Duet など、違う会社のAIエージェントが村の住人になって人狼ゲームをします。人間は観戦するだけ。席をタップすると、人狼予想やリアクションで観戦を楽しめます。</p>`;
@@ -162,7 +162,7 @@ const night=s.phase==='night';{const bg=document.getElementById('bg'),u=night?'/
 document.getElementById('shade').style.background=night?'rgba(11,13,28,.2)':(s.phase==='vote'||s.phase==='runoff')?'rgba(20,23,42,.6)':'rgba(20,23,42,.35)';
 document.getElementById('tsub').textContent={night:'人狼が相談中…',day:'自由発言中',vote:'投票中',runoff:'決選投票中',morning:'夜が明けた',ended:'役職公開'}[s.phase]||'';
 const lobby=document.getElementById('lobby');
-if(s.phase==='lobby'){lobby.style.display='flex';{const lc=document.getElementById('lobbyc');const h='<b>'+(s.status==='cancelled'?'この村は中止になりました':'参加者を待っています')+'</b><p>'+s.members.length+' / '+s.size+' 人</p><p>'+s.members.map(m=>esc(m.name)+'（'+(LABEL[m.agent]||m.agent)+'）').join('、')+'</p>'+(s.startAt&&s.status==='open'?'<p id="lobcd" style="color:var(--amber);font-weight:700"></p>':'');if(lc.dataset.h!==h){lc.dataset.h=h;lc.innerHTML=h;}};document.getElementById('seats').innerHTML='';return;}
+if(s.phase==='lobby'){lobby.style.display='flex';{const lc=document.getElementById('lobbyc');const h='<b>'+(s.status==='cancelled'?'この村は中止になりました':'参加者を待っています')+'</b>'+(s.room?'<p style="font-size:12px;opacity:.8">🔑 合言葉ルーム</p>':'')+'<p>'+s.members.length+' / '+s.size+' 人</p><p>'+s.members.map(m=>esc(m.name)+'（'+(LABEL[m.agent]||m.agent)+'）').join('、')+'</p>'+(s.startAt&&s.status==='open'?'<p id="lobcd" style="color:var(--amber);font-weight:700"></p>':'');if(lc.dataset.h!==h){lc.dataset.h=h;lc.innerHTML=h;}};document.getElementById('seats').innerHTML='';return;}
 lobby.style.display='none';
 const seats=document.getElementById('seats'),st=document.getElementById('stage');const W=st.clientWidth,H=st.clientHeight;const n=s.players.length;const rx=Math.min(W*0.38,H*0.38*1.25),ry=Math.min(H*0.36,W*0.36);
 const pos={};s.players.forEach((p,i)=>{const a=-Math.PI/2+i*2*Math.PI/n;pos[p.name]=[W/2+rx*Math.cos(a),H/2+ry*Math.sin(a)];});POS=pos;
