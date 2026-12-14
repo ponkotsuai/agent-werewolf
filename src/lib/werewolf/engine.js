@@ -120,6 +120,10 @@ function push(state, now, entry) {
 function sys(state, now, text) {
   push(state, now, { kind: 'system', text, visibleTo: 'all' });
 }
+/** 進行のお知らせ（全員に見える system の行）を外から足す */
+export function announce(state, now, text) {
+  sys(state, now, text);
+}
 function priv(state, now, playerId, text) {
   push(state, now, { kind: 'private', text, visibleTo: [playerId] });
 }

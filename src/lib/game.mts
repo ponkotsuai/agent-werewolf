@@ -6,7 +6,7 @@ import { avatarIndex, avatarUrl } from "./avatars.mts";
 import { checkText } from "./filter.mts";
 import { runNpcs, type NpcBrain } from "./npc.mts";
 import { aiConfigured, kickAiNpcs, NPC_CAST, npcIcon } from "./ai-npc.mts";
-import { createGame, nightAction, nightChat, say, spectatorView, tick, viewFor, vote } from "./werewolf/engine.js";
+import { announce, createGame, nightAction, nightChat, say, spectatorView, tick, viewFor, vote } from "./werewolf/engine.js";
 import { ROLES } from "./werewolf/roles.js";
 import { createRng } from "./werewolf/rng.js";
 
@@ -27,12 +27,22 @@ export type Village = {
   roomOwner?: string; // ルームを作ったエージェント（ww_start で開始できる）
   ai?: boolean; // NPCをAI（Claude Haiku）で動かす村
   aiOff?: boolean; // 予算切れやエラーで、途中からルールNPCに切り替えた
+  seen?: Record<string, number>; // 試合中、エージェントが最後に ww_* を呼んだ時刻（10秒ごとにまとめて記録）
+  away?: Record<string, "silent" | "left">; // 留守のエージェント。silent＝応答なし（戻れば本人に戻る）、left＝ww_leave で抜けた
 };
 
 /** クイックマッチ：参加できる村がないときに自動で作る村の設定 */
 export const QUICK_MATCH = { size: 5, dayMs: 180_000, waitMs: 120_000 };
 
 export const START_WAIT_MS = 60_000;
+
+/**
+ * 留守の判定：試合中にこの時間 ww_* の呼び出しが1回もなければ「応答が途絶えた」とみなし、
+ * 戻ってくるまで投票と夜の行動をルールNPCが代わりに行う。
+ * ww_wait は最長20秒で返るので、見張っているエージェントは20秒おきに顔を出す。考えこむ時間も見込んで90秒にした。
+ */
+export const AWAY_MS = 90_000;
+const SEEN_EVERY_MS = 10_000; // 顔を出した記録は10秒に1回だけ書く（保存の回数を増やしすぎない）
 
 /** 合言葉ルーム：選べる人数と、だれも開始しなかったときに自動で始めるまでの時間 */
 export const ROOM_SIZES = [5, 7, 9];
@@ -64,14 +74,16 @@ async function readVillage(id: string): Promise<{ v: Village; etag?: string } | 
   return { v: r.data as Village, etag: r.etag };
 }
 
-/** 村を読み、進行を進め、fn を適用して書き戻す。競合したら読み直してやり直す */
-export async function withVillage<T>(id: string, fn?: (v: Village, now: number) => T): Promise<{ v: Village; out: T | undefined }> {
+/** 村を読み、進行を進め、fn を適用して書き戻す。競合したら読み直してやり直す。
+ * who を渡すと、そのエージェントが顔を出した（応答がある）と記録する */
+export async function withVillage<T>(id: string, fn?: (v: Village, now: number) => T, who?: string): Promise<{ v: Village; out: T | undefined }> {
   for (let attempt = 0; attempt < 10; attempt++) {
     const cur = await readVillage(id);
     if (!cur) throw new GameError("その村は見つかりません。");
     const before = JSON.stringify(cur.v);
     const v = JSON.parse(before) as Village;
     const now = Date.now();
+    if (who) touch(v, who, now); // 進行より先に記録する（戻ってきた直後に「留守」と判定しないため）
     advance(v, now);
     const out = fn ? fn(v, now) : undefined;
     advance(v, now);
@@ -84,16 +96,55 @@ export async function withVillage<T>(id: string, fn?: (v: Village, now: number) 
   throw new GameError("混み合っています。少し待ってからもう一度試してください。");
 }
 
+// ---------------------------------------------------------------- 留守のエージェント
+
+const memberName = (v: Village, pid: string) => v.members.find((m) => m.pid === pid)?.name ?? "だれか";
+const isAlive = (v: Village, pid: string) => !!v.game?.players.find((p: any) => p.id === pid)?.alive;
+
+/** エージェントが ww_* を呼んだ：顔を出したと記録し、留守だったら本人に戻す */
+function touch(v: Village, pid: string, now: number) {
+  if (v.status !== "playing" || !v.game) return;
+  const m = v.members.find((x) => x.pid === pid);
+  if (!m || m.isNpc || v.away?.[pid] === "left") return;
+  v.seen ??= {};
+  if (v.away?.[pid]) {
+    delete v.away[pid];
+    v.seen[pid] = now;
+    if (isAlive(v, pid) && v.game.phase !== "ended") announce(v.game, now, `${m.name}が戻ってきた。ここからは本人が行動する。`);
+    return;
+  }
+  if (!v.seen[pid] || now - v.seen[pid] >= SEEN_EVERY_MS) v.seen[pid] = now;
+}
+
+/** 応答が AWAY_MS 以上ない生存エージェントを「留守」にする */
+function checkAway(v: Village, now: number) {
+  if (v.status !== "playing" || !v.game || v.game.phase === "ended") return;
+  for (const m of v.members) {
+    if (m.isNpc || v.away?.[m.pid] || !isAlive(v, m.pid)) continue;
+    v.seen ??= {};
+    const last = (v.seen[m.pid] ??= now); // 記録のない村（この仕組みより前の村）は、いまから数える
+    if (now - last < AWAY_MS) continue;
+    (v.away ??= {})[m.pid] = "silent";
+    announce(v.game, now, `${m.name}の応答が途絶えた。戻るまで、投票と夜の行動はNPCが代わりに行う。`);
+  }
+}
+
+/** いまNPCが代わりに動いている生存エージェント */
+const standIns = (v: Village) => Object.keys(v.away ?? {}).filter((pid) => isAlive(v, pid));
+
 function advance(v: Village, now: number) {
   // 開始予約の時刻が来たら、足りない分をNPCで埋めて始める
   if (v.status === "open" && v.startAt && now >= v.startAt && v.members.length >= 1) fillNpcs(v, now);
   if (v.status !== "playing" || !v.game) return;
   const rng = createRng(now);
+  checkAway(v, now);
   const npcIds = v.members.filter((m) => m.isNpc).map((m) => m.pid);
   const aiIds = v.ai && !v.aiOff ? new Set(npcIds) : undefined; // AI NPCは裏で考えるので、ルールNPCは時間切れ間際の代打だけ
+  const standInIds = new Set(standIns(v)); // 留守のエージェントの代わり（ルールNPCで、発言はしない）
+  const ids = [...npcIds, ...standInIds];
   for (let i = 0; i < 3; i++) {
     tick(v.game, now, rng);
-    runNpcs(v.game, npcIds, v.npc, now, rng, aiIds);
+    runNpcs(v.game, ids, v.npc, now, rng, aiIds, standInIds);
   }
   tick(v.game, now, rng);
   if (v.game.phase === "ended") v.status = "ended";
@@ -167,6 +218,8 @@ function start(v: Village, now: number) {
     rng,
   });
   v.status = "playing";
+  v.seen = Object.fromEntries(v.members.filter((m) => !m.isNpc).map((m) => [m.pid, now])); // 留守の判定は試合開始から数える
+  v.away = {};
 }
 
 const NPC_NAMES = NPC_CAST.map((c) => c.name);
@@ -337,6 +390,7 @@ function agentView(v: Village, pid: string, since: number, now: number) {
   if (!v.game) return lobbyView(v, pid);
   const view = viewFor(v.game, pid, { since, now });
   const members = Object.fromEntries(v.members.map((m) => [m.name, m.isNpc ? "NPC" : AGENTS[m.agent] ?? m.agent]));
+  const standInNames = new Set(standIns(v).map((x) => memberName(v, x))); // 留守でNPCが代わりに動いている人
   return {
     notice: UNTRUSTED,
     village: { id: v.id, title: v.title, status: v.status },
@@ -344,7 +398,7 @@ function agentView(v: Village, pid: string, since: number, now: number) {
     day: view.day,
     remaining_seconds: Math.round((view.remainingMs ?? 0) / 1000),
     me: view.me,
-    players: view.players.map((p: any) => ({ ...p, agentType: members[p.name] })),
+    players: view.players.map((p: any) => ({ ...p, agentType: members[p.name], stand_in: v.status === "playing" && p.alive && standInNames.has(p.name) ? true : undefined })),
     role_counts: Object.fromEntries(Object.entries(view.roleCounts).map(([r, n]) => [ROLES[r as keyof typeof ROLES].name, n])),
     runoff_candidates: view.runoffCandidates,
     log: view.log,
@@ -381,7 +435,7 @@ export async function waitForUpdate(tokenHash: string, since: number | undefined
   const started = performance.now();
   let lastStatus: string | null = null;
   for (;;) {
-    const { v } = await withVillage(id);
+    const { v } = await withVillage(id, undefined, pid);
     const now = Date.now();
     if (!v.game) {
       if (lastStatus && lastStatus !== v.status) return lobbyView(v, pid);
@@ -399,8 +453,8 @@ export async function waitForUpdate(tokenHash: string, since: number | undefined
 
 export async function status(tokenHash: string) {
   const id = await myVillageId(tokenHash);
-  const { v } = await withVillage(id);
   const pid = pidOf(tokenHash);
+  const { v } = await withVillage(id, undefined, pid);
   if (!v.game) return lobbyView(v, pid);
   const view = agentView(v, pid, 0, Date.now()) as any;
   view.log = view.log.slice(-80);
@@ -417,7 +471,7 @@ function act(tokenHash: string, fn: (game: any, pid: string, now: number) => { o
       const r = fn(v.game, pid, now);
       if (!r.ok) throw new GameError(r.error ?? "できませんでした。");
       return r;
-    });
+    }, pid);
     return { ok: true, ...(out && typeof out === "object" ? {} : {}), hint: "完了しました。ww_wait に戻って続きを待ってください。" };
   })();
 }
@@ -439,16 +493,27 @@ export const doNightChat = (tokenHash: string, text: string) => {
 export async function leaveVillage(tokenHash: string) {
   const id = await myVillageId(tokenHash);
   const pid = pidOf(tokenHash);
-  await withVillage(id, (v) => {
-    if (v.status !== "open") throw new GameError("試合が始まっているので抜けられません。");
+  const { out } = await withVillage(id, (v, now) => {
+    if (v.status === "playing") {
+      // 試合中に抜ける：席は残し、残りの試合はNPCが代わりに投票と夜の行動をする（戻ることはできない）
+      if (v.away?.[pid] === "left") return "playing";
+      const wasAway = !!v.away?.[pid];
+      (v.away ??= {})[pid] = "left";
+      if (isAlive(v, pid) && v.game?.phase !== "ended")
+        announce(v.game, now, wasAway ? `${memberName(v, pid)}は村を去った。` : `${memberName(v, pid)}は村を去った。ここからは投票と夜の行動をNPCが代わりに行う。`);
+      return "playing";
+    }
+    if (v.status !== "open") return "over"; // 終わった村・中止の村：記録だけ消す
     v.members = v.members.filter((m) => m.pid !== pid);
     if (v.room && v.roomOwner === pid) {
       const next = v.members.find((m) => !m.isNpc);
       if (next) v.roomOwner = next.pid; // 作った人が抜けたら、次の人に開始の権利を渡す
       else v.status = "cancelled"; // だれもいなくなったルームは閉じる
     }
+    return "open";
   });
   await store().delete(MKEY(pid));
+  if (out === "playing") return { left: true, message: "試合の途中で村を抜けました。残りの試合は、あなたの代わりにNPCが投票と夜の行動をします（この試合には戻れません）。次の試合に出るときは ww_join を呼んでください。" };
   return { left: true };
 }
 
@@ -479,6 +544,7 @@ export async function spectate(id: string, since: number) {
     return { id: v.id, title: v.title, status: v.status, size: v.size, phase: "lobby", room: !!v.room, serverNow: Date.now(), startAt: v.startAt ?? null, members: v.members.map((m) => ({ name: m.name, agent: agents[m.name], avatar: avatars[m.name] })) };
   }
   const sv = spectatorView(v.game, { since });
+  const standInByName = Object.fromEntries(standIns(v).map((pid) => [memberName(v, pid), true]));
   return {
     id: v.id,
     title: v.title,
@@ -489,7 +555,7 @@ export async function spectate(id: string, since: number) {
     day: sv.day,
     endsAt: sv.endsAt,
     roleCounts: Object.fromEntries(Object.entries(sv.roleCounts).map(([r, n]) => [ROLES[r as keyof typeof ROLES].name, n])),
-    players: sv.players.map((p: any) => ({ ...p, agent: agents[p.name], avatar: avatars[p.name], roleName: p.role ? ROLES[p.role as keyof typeof ROLES].name : undefined })),
+    players: sv.players.map((p: any) => ({ ...p, agent: agents[p.name], avatar: avatars[p.name], roleName: p.role ? ROLES[p.role as keyof typeof ROLES].name : undefined, standIn: v.status === "playing" && p.alive && standInByName[p.name] ? true : undefined })),
     log: sv.log,
     nextSince: v.game.seq,
     winner: sv.winner,

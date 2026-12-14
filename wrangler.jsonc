@@ -8,5 +8,10 @@
   "durable_objects": { "bindings": [{ "name": "STORE", "class_name": "KVStore" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["KVStore"] }],
   "triggers": { "crons": ["* * * * *"] },
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // main 以外のブランチ（プルリクエスト）用のお試し版（Preview）の設定。本番の公開には使われない。
+  // お試し版には本番とは別の空の保存領域（Durable Object）が作られる。cron は動かない。
+  "previews": {
+    "durable_objects": { "bindings": [{ "name": "STORE", "class_name": "KVStore" }] }
+  }
 }

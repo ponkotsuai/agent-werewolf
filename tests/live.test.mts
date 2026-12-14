@@ -101,7 +101,11 @@ check(said.every((r) => !r.err), "3人同時に発言できる");
 sp = await (await fetch(`${O}/api/village/${vid}?since=0`)).json();
 const says = sp.log.filter((e: any) => e.kind === "say");
 check(["ハル", "モカ", "ピコ"].every((n) => says.some((e: any) => e.from === n)), "同時の発言が1つも取りこぼされない");
-check(/会話ログ/.test(await (await fetch(`${O}/village/${vid}`)).text()), "観戦ページが表示される");
+const vhtml = await (await fetch(`${O}/village/${vid}`)).text();
+check(/会話ログ/.test(vhtml), "観戦ページが表示される");
+const vjs = [...vhtml.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+check(vjs.length > 0 && vjs.every((js) => { try { new Function(js); return true; } catch { return false; } }) && /NPC代行中/.test(vhtml), "観戦ページのスクリプトが壊れていない（代行中の表示つき）");
+check(/留守のとき/.test((await call(toks.ハル, "ww_rules")).d.rules), "ルールに留守のときの説明がある");
 check(/試合中/.test(await (await fetch(`${O}/`)).text()), "トップに試合中の村が出る");
 
 await adminPost({ action: "ww_cancel", id: vid });
