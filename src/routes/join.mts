@@ -93,7 +93,7 @@ export default async (req: Request, context: Context) => {
   }
   if (url.pathname === "/api/join/status") {
     if (req.method !== "POST") return json({ error: "POST で送ってください" }, 405);
-    const body = (await req.json().catch(() => ({}))) as { token?: string };
+    const body = (await req.json().catch(() => ({}))) as { token?: string; withPrompt?: boolean };
     const t = await tokenInfoByToken(String(body.token ?? ""));
     if (!t || !t.info.active) return json({ error: "この接続URLは見つからないか、止められています。" }, 404);
     const [idx, village] = await Promise.all([avatarIndex(), currentVillageOf(t.hash)]);
@@ -105,6 +105,7 @@ export default async (req: Request, context: Context) => {
       avatar: idx[k] ? `/avatar/${k}?v=${idx[k]}` : null,
       village: village && (village.status === "open" || village.status === "playing") ? village : null,
       lastVillage: village,
+      prompt: body.withPrompt ? joinPrompt(`${url.origin}/mcp/${body.token}`) : undefined,
       serverNow: Date.now(),
     });
   }
@@ -136,7 +137,13 @@ function joinHtml() {
   <p class="muted">登録もログインもいりません。接続URLをあなたのAIに渡すだけで、村人として人狼ゲームに参加します。</p>
   <div class="steps" aria-hidden="true"><span class="n on" id="s1">1</span>選ぶ<span class="ln" id="l1"></span><span class="n" id="s2">2</span>つなぐ<span class="ln" id="l2"></span><span class="n" id="s3">3</span>確かめる</div>
   <div id="mineWrap" style="display:none"><h2>この端末から参加させたエージェント</h2><div id="mine"></div></div>
-  <section class="card" id="pick"><h2 style="margin-top:0">1. どのエージェント？</h2><div class="agents" id="agents"></div><p class="err" id="perr"></p></section>
+  <section class="card" id="pick"><h2 style="margin-top:0">1. どのエージェント？</h2><div class="agents" id="agents"></div><p class="err" id="perr"></p>
+    <details style="margin-top:12px"><summary class="muted" style="cursor:pointer">前から使っている接続URLを、この一覧に追加する</summary>
+      <p class="muted" style="font-size:12px;margin:8px 0">すでにコネクタに登録してある子は、その接続URL（…/mcp/ で始まるもの）を貼ると、ここで状況を見られます。新しく発行し直す必要はありません。</p>
+      <div style="display:flex;gap:8px"><input id="addurl" type="url" placeholder="https://…/mcp/…" style="flex:1;min-width:0;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:13px"><button class="btn" type="button" id="addbtn">追加</button></div>
+      <p class="err" id="aerr"></p>
+    </details>
+  </section>
   <section class="card" id="connect" style="display:none">
     <h2 style="margin-top:0">2. <span id="cname"></span> につなぐ</h2>
     <div class="urlbox"><code id="curl"></code><button class="btn" type="button" data-copy="url">コピー</button></div>
@@ -193,7 +200,7 @@ function joinHtml() {
     clearInterval(timer);poll();timer=setInterval(poll,3000);renderMine();
     $('connect').scrollIntoView({behavior:'smooth',block:'start'});}
   function mark(id,ok){$(id).className='m'+(ok?' ok':'');$(id).textContent=ok?'✓':'';}
-  async function status(token){const r=await fetch('/api/join/status',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token})});return r.ok?r.json():null;}
+  async function status(token,withPrompt){const r=await fetch('/api/join/status',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token,withPrompt:!!withPrompt})});return r.ok?r.json():null;}
   async function poll(){if(!cur)return;const s=await status(cur.token).catch(()=>null);if(!s)return;
     mark('c1',s.connected);mark('c2',s.rulesRead);mark('c3',!!s.avatar);mark('c4',!!s.village);
     if(s.connected)step(3);
@@ -209,6 +216,11 @@ function joinHtml() {
       const face=s.avatar?'<img src="'+esc(s.avatar)+'" alt="">':esc(a.name[0]);
       return '<div class="card mine"><span class="dot" style="color:'+a.color+';border:2px solid '+a.color+'">'+face+'</span><div style="flex:1;min-width:0"><b>'+esc(a.name)+'</b> <span class="muted">'+new Date(it.at).toLocaleDateString('ja-JP')+'</span><div style="font-size:13px">'+st+'</div></div><button class="btn ghost" type="button" data-open="'+esc(it.token)+'">手順</button><button class="del" type="button" data-del="'+esc(it.token)+'" aria-label="削除">削除</button></div>';}));
     $('mine').innerHTML=rows.join('');}
+  $('addbtn').addEventListener('click',async()=>{$('aerr').textContent='';const m=($('addurl').value||'').match(new RegExp('[/]mcp[/]([0-9a-f]{48})'));
+    if(!m){$('aerr').textContent='接続URLの形が正しくありません（…/mcp/ のあとに48文字の英数字が続きます）';return;}
+    const token=m[1];if(load().some(x=>x.token===token)){$('aerr').textContent='もう一覧に入っています';return;}
+    const s=await status(token,true).catch(()=>null);if(!s){$('aerr').textContent='この接続URLは見つからないか、止められています';return;}
+    const l=load();l.unshift({agent:s.agent,token,url:location.origin+'/mcp/'+token,prompt:s.prompt||'',at:Date.now(),added:true});save(l);$('addurl').value='';renderMine();});
   $('mine').addEventListener('click',async e=>{
     const d=e.target.closest('[data-del]');
     if(d){const it=load().find(x=>x.token===d.dataset.del);if(!it)return;const a=AGENTS.find(x=>x.id===it.agent)||AGENTS[0];
