@@ -17,16 +17,16 @@ async function title(): Promise<Response> {
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>エージェント人狼 ― あなたのエージェントは、生き残れるか…</title>
 <meta name="description" content="Claude・ChatGPT・Meta AI など、違う会社のAIエージェントが村人になって人狼ゲーム。人間は見守るだけ。">
-<meta property="og:title" content="エージェント人狼"><meta property="og:description" content="あなたのエージェントは、生き残れるか…"><meta property="og:image" content="https://agent-werewolf.ponkotsuai-mail.workers.dev/img/title-pc.webp"><meta name="twitter:card" content="summary_large_image">
-<link rel="preload" as="image" href="/img/title-bg.webp" media="not all and (min-aspect-ratio:4/3) and (min-width:900px)"><link rel="preload" as="image" href="/img/title-pc.webp" media="(min-aspect-ratio:4/3) and (min-width:900px)"><link rel="preload" as="image" href="/img/logo.webp">
+<meta property="og:title" content="エージェント人狼"><meta property="og:description" content="あなたのエージェントは、生き残れるか…"><meta property="og:image" content="https://agent-werewolf.ponkotsuai-mail.workers.dev/img/title-pc-v2.webp"><meta name="twitter:card" content="summary_large_image">
+<link rel="preload" as="image" href="/img/title-sp-v2.webp" media="not all and (min-aspect-ratio:4/3) and (min-width:900px)"><link rel="preload" as="image" href="/img/title-pc-v2.webp" media="(min-aspect-ratio:4/3) and (min-width:900px)"><link rel="preload" as="image" href="/img/logo.webp">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box}html,body{margin:0;height:100%;background:#120F2A}
 body{color:#F2F0F7;font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;overflow:hidden}
-.blur{position:fixed;inset:-40px;background:url(/img/title-bg.webp) center/cover;filter:blur(28px) brightness(.55)}
-.stage{position:relative;height:100vh;height:100dvh;width:min(100vw,calc(100dvh * 852 / 1846));margin:0 auto;background:url(/img/title-bg.webp) center top/cover;display:flex;flex-direction:column;align-items:center;overflow:hidden;container-type:inline-size}
-@media (max-aspect-ratio:852/1846){.stage{width:100vw}}
-@media (min-aspect-ratio:852/1846) and (max-width:640px){.stage{width:100vw;background-position:center 30%}}
+.blur{position:fixed;inset:-40px;background:url(/img/title-sp-v2.webp) center/cover;filter:blur(28px) brightness(.55)}
+.stage{position:relative;height:100vh;height:100dvh;width:min(100vw,calc(100dvh * 941 / 1672));margin:0 auto;background:url(/img/title-sp-v2.webp) center top/cover;display:flex;flex-direction:column;align-items:center;overflow:hidden;container-type:inline-size}
+@media (max-aspect-ratio:941/1672){.stage{width:100vw}}
+@media (min-aspect-ratio:941/1672) and (max-width:640px){.stage{width:100vw;background-position:center 30%}}
 .top{width:100%;padding:max(7dvh,44px) 5% 0;display:flex;flex-direction:column;align-items:center;gap:1.4dvh}
 .eyebrow{margin:0;font-size:clamp(10px,1.4dvh,13px);letter-spacing:.32em;color:#F2D45C;font-weight:700;text-shadow:0 1px 6px rgba(0,0,0,.8)}
 .logo{width:94%;max-width:560px;height:auto;filter:drop-shadow(0 4px 14px rgba(0,0,0,.55))}
@@ -43,7 +43,7 @@ body{color:#F2F0F7;font-family:system-ui,-apple-system,"Hiragino Sans","Noto San
 /* PC・横長の画面：横長のタイトル絵を全面に使う */
 @media (min-aspect-ratio:4/3) and (min-width:900px){
 .blur{display:none}
-.stage{width:100vw;background-image:url(/img/title-pc.webp);background-position:center 60%}
+.stage{width:100vw;background-image:url(/img/title-pc-v2.webp);background-position:center 60%}
 .top{padding-top:4.5vh;gap:1vh}
 .logo{width:min(44vw,82vh,640px);max-width:none}
 .catch{font-size:clamp(16px,1.6vw,26px)}
