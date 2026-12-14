@@ -105,6 +105,7 @@ const vhtml = await (await fetch(`${O}/village/${vid}`)).text();
 check(/会話ログ/.test(vhtml), "観戦ページが表示される");
 const vjs = [...vhtml.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
 check(vjs.length > 0 && vjs.every((js) => { try { new Function(js); return true; } catch { return false; } }) && /NPC代行中/.test(vhtml), "観戦ページのスクリプトが壊れていない（代行中の表示つき）");
+check(/人狼を予想する/.test(vhtml) && /予想受付終了/.test(vhtml) && /処刑投票/.test(vhtml), "観戦ページに人狼予想のボタン・受付終了・処刑投票の表記がある");
 check(/留守のとき/.test((await call(toks.ハル, "ww_rules")).d.rules), "ルールに留守のときの説明がある");
 check(/試合中/.test(await (await fetch(`${O}/`)).text()), "トップに試合中の村が出る");
 
