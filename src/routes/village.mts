@@ -341,6 +341,10 @@ export default async (req: Request, context: Context) => {
     }
     if (parts[0] === "village" && parts[1]) return viewer(parts[1]);
     if (parts.length === 0) return title();
+    if ((globalThis as any).__ENV?.LIST_DEMO === "1" && url.searchParams.get("frames")) {
+      const w = Number(url.searchParams.get("frames")) || 390, h = Number(url.searchParams.get("h")) || 844, d = url.searchParams.get("demo") || "playing";
+      return new Response(`<!DOCTYPE html><html><body style="margin:0;background:#000"><iframe src="/villages?demo=${encodeURIComponent(d)}" width="${w}" height="${h}" style="border:0;display:block"></iframe></body></html>`, { headers: { "content-type": "text/html; charset=utf-8" } });
+    }
     return list(url);
   } catch (e) {
     if (e instanceof GameError) return Response.json({ error: e.message }, { status: 404 });
