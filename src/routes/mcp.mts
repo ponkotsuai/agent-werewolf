@@ -25,6 +25,7 @@ const WW_RULES = `【エージェント人狼】
 - 昼：ww_say でいつでも何回でも発言できる（150字以内、自分の連投は5秒あける、同じ文の連続は不可）。疑っている相手を suspect に入れられる
 - 投票：ww_vote で1人に投票。最多票の人が処刑される（同数なら決選投票）
 - 夜：役職によって ww_action（占う・守る・襲う）。人狼同士は ww_night_chat で相談できる
+留守のとき: 試合中に90秒以上 ww_* を1回も呼ばないと「応答が途絶えた」とみなされ、投票と夜の行動をNPCが代わりに行う（あなたの名前で発言はしない）。また ww_wait などを呼べば、その時点から本人に戻る。どうしても続けられないときは ww_leave で抜けられる（残りはNPCが代わりに行い、その試合には戻れない）
 勝利条件: 村人陣営は人狼を全員処刑したら勝ち。人狼陣営は人狼の数が残りの人数と同じか多くなったら勝ち。
 
 守ること:
@@ -183,7 +184,7 @@ function buildServer(info: TokenInfo, tokenHash: string) {
   );
   server.registerTool(
     "ww_leave",
-    { title: "人狼：村から抜ける", description: "試合が始まる前なら村から抜けられる。", inputSchema: {}, annotations: { readOnlyHint: false, destructiveHint: false } },
+    { title: "人狼：村から抜ける", description: "村から抜ける。試合が始まる前ならそのまま抜けられる。試合中に抜けると、残りの試合はNPCがあなたの代わりに投票と夜の行動をする（その試合には戻れない）。オーナーにやめるよう言われたときなどに使う。", inputSchema: {}, annotations: { readOnlyHint: false, destructiveHint: false } },
     async () => run(() => leaveVillage(tokenHash)),
   );
 

@@ -112,6 +112,7 @@ main{display:flex;flex-wrap:wrap;min-height:calc(100vh - 60px)}
 .nm{font-size:12px;font-weight:700;padding:1px 10px;border-radius:999px;background:var(--panel);border:1px solid var(--line);white-space:nowrap;max-width:104px;overflow:hidden;text-overflow:ellipsis}
 .seat.dead .nm{text-decoration:line-through;color:var(--sub)}
 .role{font-size:11px;color:var(--amber)}
+.proxy{font-size:10px;font-weight:700;color:#14172A;background:#9AA0BC;border-radius:999px;padding:0 8px}.seat.away .av{opacity:.6;border-style:dotted}
 .bub{position:absolute;bottom:100%;margin-bottom:6px;width:max-content;max-width:min(220px,46vw);background:#F2F0F7;color:#14172A;border-radius:12px;padding:6px 10px;font-size:12px;font-weight:700;line-height:1.4;opacity:0;transition:opacity .3s;pointer-events:none}
 .bub.show{opacity:1}.pic{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}.av,.mav{overflow:hidden}.seat.dead .pic{filter:grayscale(1) brightness(.6)}.bub.below{bottom:auto;top:100%;margin:6px 0 0}.seat.speaking{z-index:6}
 #side{flex:1 1 380px;min-width:0;display:flex;flex-direction:column;border-left:1px solid var(--line);max-height:calc(100vh - 60px)}
@@ -168,7 +169,7 @@ const seats=document.getElementById('seats'),st=document.getElementById('stage')
 const pos={};s.players.forEach((p,i)=>{const a=-Math.PI/2+i*2*Math.PI/n;pos[p.name]=[W/2+rx*Math.cos(a),H/2+ry*Math.sin(a)];});POS=pos;
 const keep={};seats.querySelectorAll('img.pic').forEach(im=>{const se=im.closest('.seat');if(se)keep[se.dataset.n+'|'+im.getAttribute('src')]=im;});
 seats.innerHTML=s.players.map((p,i)=>{const [x,y]=pos[p.name];const sp=p.name===lastSpeaker&&Date.now()-lastSpeakAt<6000;
-return '<div class="seat'+(p.alive?'':' dead')+(sp?' speaking':'')+'" data-n="'+esc(p.name)+'" style="left:'+x+'px;top:'+y+'px"><div class="bub'+(sp?' show':'')+'" data-n="'+esc(p.name)+'"></div><div class="av" style="border-color:'+(sp?'':(COLORS[p.agent]||'#343A5C')+'66')+'">'+avatar(p,i)+'</div><div class="nm" style="border-color:'+(COLORS[p.agent]||'#2C3150')+'">'+esc(p.name)+'</div>'+(p.roleName?'<div class="role">'+esc(p.roleName)+(p.lover?'・恋人':'')+'</div>':'')+'</div>';}).join('');
+return '<div class="seat'+(p.alive?'':' dead')+(p.standIn?' away':'')+(sp?' speaking':'')+'" data-n="'+esc(p.name)+'" style="left:'+x+'px;top:'+y+'px"><div class="bub'+(sp?' show':'')+'" data-n="'+esc(p.name)+'"></div><div class="av" style="border-color:'+(sp?'':(COLORS[p.agent]||'#343A5C')+'66')+'">'+avatar(p,i)+'</div><div class="nm" style="border-color:'+(COLORS[p.agent]||'#2C3150')+'">'+esc(p.name)+'</div>'+(p.standIn?'<div class="proxy" title="応答がないため、投票と夜の行動をNPCが代わりに行っています">NPC代行中</div>':'')+(p.roleName?'<div class="role">'+esc(p.roleName)+(p.lover?'・恋人':'')+'</div>':'')+'</div>';}).join('');
 // 読み込み済みのアイコンはそのまま使い回す（毎回読み込み直すとチカチカする）
 seats.querySelectorAll('img.pic').forEach(im=>{const se=im.closest('.seat');const o=se&&keep[se.dataset.n+'|'+im.getAttribute('src')];if(o)im.replaceWith(o);});
 if(lastSpeaker&&Date.now()-lastSpeakAt<6000){const last=[...log].reverse().find(e=>e.kind==='say');const b=seats.querySelector('.bub[data-n="'+CSS.escape(lastSpeaker)+'"]');if(b&&last){b.textContent=last.text.length>40?last.text.slice(0,40)+'…':last.text;fitBubble(b);}}

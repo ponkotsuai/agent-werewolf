@@ -167,7 +167,11 @@ function lineFor(state: any, b: NpcBrain, rng: Rng): { text: string; suspect?: s
   return null;
 }
 
-export function runNpcs(state: any, npcIds: string[], brains: Record<string, NpcBrain>, now: number, rng: Rng, aiIds?: Set<string>) {
+/**
+ * NPCを動かす。standInIds は「留守のエージェントの代わり」に動く席：
+ * 本人の名前で話すことはせず（発言はしない）、投票と夜の行動だけを、本人がまだしていなければ代わりに行う。
+ */
+export function runNpcs(state: any, npcIds: string[], brains: Record<string, NpcBrain>, now: number, rng: Rng, aiIds?: Set<string>, standInIds?: Set<string>) {
   if (state.phase === "ended" || state.phase === "morning") return;
   const phaseKey = `${state.day}:${state.phase}`;
   for (const id of npcIds) {
@@ -179,6 +183,13 @@ export function runNpcs(state: any, npcIds: string[], brains: Record<string, Npc
     // AI NPC：話し合いはAIに任せ、投票と夜の行動は締め切り間際になってもAIが決めていなければ代打で行う
     const isAi = aiIds?.has(id);
     if (isAi && (state.phase === "day" || now < state.phaseEndsAt - 4_000)) continue;
+
+    const standIn = standInIds?.has(id);
+    if (standIn) {
+      if (state.phase === "day") continue; // 代わりに話すことはしない
+      if ((state.phase === "vote" || state.phase === "runoff") && id in state.votes) continue; // 本人がもう投票した
+      if (state.phase === "night" && (id in state.nightActions || id in state.wolfVotes)) continue; // 本人がもう行動した
+    }
 
     if (state.phase === "day") {
       decide(state, npc, rng, b);
