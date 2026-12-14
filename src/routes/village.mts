@@ -4,6 +4,8 @@ import { GameError } from "../lib/errors.mts";
 import { listVillages, spectate } from "../lib/game.mts";
 import { predict, react, specSummary } from "../lib/spectators.mts";
 import { page } from "../lib/html.mts";
+import type { Village } from "../lib/game.mts";
+import { villageFixtures } from "../../tests/villages.fixtures.mts";
 
 const STATUS_JA: Record<string, string> = { open: "参加者募集中", playing: "試合中", ended: "終了", cancelled: "中止" };
 
@@ -105,8 +107,12 @@ const comboHtml = (members: { agent: string; isNpc: boolean }[]) => {
 const whoHtml = (members: { name: string; agent: string; isNpc: boolean }[]) =>
   members.map((m) => escapeHtml(m.name) + `<span class="by">（${escapeHtml(m.isNpc ? "NPC" : AGENTS[m.agent] ?? m.agent)}）</span>`).join("、");
 
-async function list(): Promise<Response> {
-  const all = (await listVillages()).filter((v) => v.status !== "cancelled");
+async function list(url?: URL): Promise<Response> {
+  // 確認用（一時的）：お試し版だけ ?demo=playing|open|ended でテスト用の村を出す
+  const demo = (globalThis as any).__ENV?.LIST_DEMO === "1" ? url?.searchParams.get("demo") : null;
+  let src: Village[] = await listVillages();
+  if (demo) { const F: any = villageFixtures(Date.now()); src = demo === "playing" ? [F.live, F.live2, F.open, F.ended] : demo === "open" ? [F.open] : [F.ended]; }
+  const all = src.filter((v) => v.status !== "cancelled");
   const newest = (a: (typeof all)[number], b: (typeof all)[number]) => b.createdAt.localeCompare(a.createdAt);
   const playing = all.filter((v) => v.status === "playing").sort(newest).slice(0, 20);
   const open = all.filter((v) => v.status === "open").sort(newest).slice(0, 10);
@@ -335,7 +341,7 @@ export default async (req: Request, context: Context) => {
     }
     if (parts[0] === "village" && parts[1]) return viewer(parts[1]);
     if (parts.length === 0) return title();
-    return list();
+    return list(url);
   } catch (e) {
     if (e instanceof GameError) return Response.json({ error: e.message }, { status: 404 });
     console.error(e);
