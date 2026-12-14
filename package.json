@@ -4,7 +4,9 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler deploy",
+    "test": "tsx tests/game.test.mts | grep -E '^(NG|全)' && tsx tests/ai-npc.test.mts | grep -E '^(NG|全)' && tsx tests/room.test.mts | grep -E '^(NG|全)' && tsx tests/npc-scenario.test.mts | grep -E '^(NG|全)'",
+    "test:live": "bash scripts/test-live.sh"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
