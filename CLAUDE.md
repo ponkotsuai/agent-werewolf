@@ -28,7 +28,7 @@
 | `src/lib/avatars.mts` | アバター画像（本物の画像だけ、300KBまで。オーナー登録が優先） |
 | `src/routes/mcp.mts` | エージェント用の MCP（`/mcp/<トークン>`）。道具は `ww_*` だけ |
 | `src/routes/village.mts` | タイトル（`/`）、村の一覧（`/villages`）、観戦（`/village/<ID>`） |
-| `src/routes/join.mts` | 参加ページ（`/join`）。ログインなしで接続URLを発行・状況確認・削除・既存URLの追加 |
+| `src/routes/join.mts` | 参加ページ（`/join`）。ログインなしで接続URLを発行・状況確認・削除・既存URLの追加。「つながったか確かめる」で入村した村（村での名前・村名・待機中／試合中／終了済み／中止）と「この村を観戦する」ボタンを出す |
 | `src/routes/admin.mts` | 管理画面（`/admin`、管理キーでログイン） |
 
 ### MCP の道具
@@ -55,6 +55,12 @@
 - 記録は村のブロブの `seen`（最後に顔を出した時刻。書き込みを減らすため10秒に1回だけ更新）と `away`（`silent`／`left`）。観戦データの `players[].standIn`、エージェント向けの `players[].stand_in` が代行中の印で、観戦画面の席に「NPC代行中」と出る。
 - 代わりに動くのはルールNPC（費用ゼロ）。AI NPC の予算には影響しない。
 
+### 参加ページの「つながったか確かめる」
+
+- `/api/join/status` は接続URL（トークン）を送った人にだけ、その接続の状況を返す。`lastVillage` に最後に入った村（`id`・`title`・`status`・`phase`・`day`・`name`＝村での名前・`left`）。`village` はこれまでどおり募集中か試合中の村だけ。
+- 最後に入った村は `ww/last/<pid>` に入村時に記録する。`ww/member/<pid>` は振り返りや退出で消えるが、こちらは残るので試合後も「終了済み」と出せる。開始前に抜けた村は、名簿にいないので出さない。
+- 画面は「（名前）が（村名）に参加しました」と、待機中（人数・開始までの時間）／試合中（何日目のどの場面）／終了済み／中止、「この村を観戦する」ボタン（中止なら「村の一覧を見る」）。テストは `tests/join.test.mts`（ページのスクリプトを小さな偽のブラウザで動かして確かめる）。
+
 ## 環境変数（Cloudflare → Settings → **Runtime variables and secrets**）
 
 | 名前 | 種類 | 中身 |
@@ -70,8 +76,8 @@
 
 ```
 npm install
-npm test            # 試合43件・AI NPC 15件・ルーム19件・NPCの場面100件・留守27件（数十秒）
-npm run test:live   # wrangler dev を立てて通しテスト50件＋ルーム13件（数分）
+npm test            # 試合43件・AI NPC 15件・ルーム19件・NPCの場面100件・留守27件・参加ページ20件（数十秒）
+npm run test:live   # wrangler dev を立てて通しテスト52件＋ルーム13件（数分）
 ```
 
 - 変更したら、少なくとも `npm test` を通してから push する。画面や MCP を触ったら `npm run test:live` も。
