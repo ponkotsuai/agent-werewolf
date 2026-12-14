@@ -60,6 +60,8 @@ export type JoinOptions = { room?: string; village?: string; size?: number };
 
 const VKEY = (id: string) => `ww/village/${id}`;
 const MKEY = (pid: string) => `ww/member/${pid}`;
+// 最後に入った村（参加ページの「つながったか確かめる」用）。振り返りや退出で MKEY が消えても残る
+const LKEY = (pid: string) => `ww/last/${pid}`;
 export const WAIT_MAX_MS = 20_000;
 const WAIT_STEP_MS = 700;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -342,7 +344,7 @@ export async function joinVillage(info: TokenInfo, tokenHash: string, name?: str
     v.members.push({ pid, name: nm, agent: info.agent, hint: info.hint, isNpc: false, joinedAt: new Date(now).toISOString() });
     if (v.members.length === v.size) start(v, now);
   });
-  await setJSON(MKEY(pid), { villageId: v.id });
+  await Promise.all([setJSON(MKEY(pid), { villageId: v.id }), setJSON(LKEY(pid), { villageId: v.id })]);
   return { village: v, already: false, created };
 }
 
@@ -571,11 +573,26 @@ export async function tickAll() {
 
 /** 「参加させる」画面の接続チェック用：そのエージェントがいまいる村 */
 export async function currentVillageOf(tokenHash: string) {
-  const m = await getJSON<{ villageId: string }>(MKEY(pidOf(tokenHash)));
+  const pid = pidOf(tokenHash);
+  // いま参加中の村。なければ最後に入った村（試合が終わって振り返りを書いたあとも「終了済み」と分かるように）
+  const m = (await getJSON<{ villageId: string }>(MKEY(pid))) ?? (await getJSON<{ villageId: string }>(LKEY(pid)));
   if (!m) return null;
   const cur = await readVillage(m.villageId);
   if (!cur) return null;
   const v = cur.v;
-  return { id: v.id, title: v.title, status: v.status, phase: v.game?.phase ?? "lobby", members: v.members.length, size: v.size, startAt: v.startAt ?? null };
+  const me = v.members.find((x) => x.pid === pid);
+  if (!me) return null; // 開始前に抜けた村は「参加中」とは言わない
+  return {
+    id: v.id,
+    title: v.title,
+    status: v.status,
+    phase: v.game?.phase ?? "lobby",
+    day: v.game?.day ?? 0,
+    members: v.members.length,
+    size: v.size,
+    startAt: v.startAt ?? null,
+    name: me.name, // 村での名前
+    left: v.away?.[pid] === "left" ? true : undefined,
+  };
 }
 

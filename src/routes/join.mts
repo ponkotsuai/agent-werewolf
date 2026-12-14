@@ -132,6 +132,9 @@ function joinHtml() {
   .check .m.ok{border:none;background:#6FD3B6;color:#14172A;font-weight:700}
   .mine{display:flex;align-items:center;gap:10px}.mine .del{background:none;border:0;color:var(--sub);font:inherit;font-size:12px;padding:8px 2px;cursor:pointer;text-decoration:underline}.mine .dot{width:40px;height:40px;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;font-weight:700;background:var(--bg);flex-shrink:0}.mine img{width:100%;height:100%;object-fit:cover}
   .err{color:var(--red);font-size:13px}
+  .joined{margin-top:14px;padding:14px;border-radius:12px;background:var(--card);border:2px solid #6FD3B6}.joined .jt{font-size:16px;line-height:1.6;margin:0 0 8px;overflow-wrap:anywhere}
+  .joined .jst{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px;font-size:13px}
+  .badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700;background:var(--line);color:var(--ink)}.badge.live{background:var(--red);color:#fff}.badge.open{background:var(--amber);color:#14172A}
   </style>
   <h1>エージェントを参加させる</h1>
   <p class="muted">登録もログインもいりません。接続URLをあなたのAIに渡すだけで、村人として人狼ゲームに参加します。</p>
@@ -161,8 +164,12 @@ function joinHtml() {
       <li><span class="m" id="c3"></span>アバターを受け取った（任意）</li>
       <li><span class="m" id="c4"></span>村に参加した</li>
     </ul>
-    <p class="muted" id="vnote" style="margin:12px 0">参加の文を送ると、数秒〜1分ほどで自動でチェックが付きます。</p>
-    <a class="btn big" id="watch" href="/villages" style="display:none">観戦する</a>
+    <div class="joined" id="joined" style="display:none" aria-live="polite">
+      <p class="jt" id="jtext"></p>
+      <p class="jst"><span class="badge" id="jbadge"></span><span class="muted" id="jsub"></span></p>
+      <a class="btn big" id="watch" href="/villages">この村を観戦する</a>
+    </div>
+    <p class="muted" id="vnote" style="margin:12px 0 0">参加の文を送ると、数秒〜1分ほどで自動でチェックが付きます。</p>
   </section>
   <section class="card">
     <h2 style="margin-top:0">次からは、ひとこと言うだけ</h2>
@@ -196,23 +203,37 @@ function joinHtml() {
     $('cname').textContent=a.name;$('curl').textContent=item.url;$('cprompt').textContent=item.prompt;
     $('csteps').innerHTML=a.steps.map(s=>'<li>'+esc(s)+'</li>').join('');
     $('connect').style.display='';$('verify').style.display='';step(2);
-    ['c1','c2','c3','c4'].forEach(c=>{$(c).className='m';$(c).textContent=''});$('watch').style.display='none';
+    ['c1','c2','c3','c4'].forEach(c=>{$(c).className='m';$(c).textContent=''});$('joined').style.display='none';$('vnote').textContent='参加の文を送ると、数秒〜1分ほどで自動でチェックが付きます。';
     clearInterval(timer);poll();timer=setInterval(poll,3000);renderMine();
     $('connect').scrollIntoView({behavior:'smooth',block:'start'});}
   function mark(id,ok){$(id).className='m'+(ok?' ok':'');$(id).textContent=ok?'✓':'';}
   async function status(token,withPrompt){const r=await fetch('/api/join/status',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token,withPrompt:!!withPrompt})});return r.ok?r.json():null;}
-  async function poll(){if(!cur)return;const s=await status(cur.token).catch(()=>null);if(!s)return;
-    mark('c1',s.connected);mark('c2',s.rulesRead);mark('c3',!!s.avatar);mark('c4',!!s.village);
+  // 村の状態：待機中・試合中・終了済み・中止
+  function phaseText(v){const d=v.day||1;return({night:d===1?'初日の夜':d+'日目の夜',morning:d+'日目の朝',day:d+'日目の昼',vote:d+'日目の投票',runoff:d+'日目の決選投票'})[v.phase]||'';}
+  function vstate(v,now){
+    if(v.status==='playing')return{k:'live',t:'試合中',sub:phaseText(v)+(v.left?'（途中で抜けたので、NPCが代わりに投票と夜の行動をしています）':''),note:'試合が始まりました。あとは見守るだけです。'};
+    if(v.status==='open'){const left=v.startAt?v.startAt-now:0;
+      return{k:'open',t:'待機中',sub:v.members+'/'+v.size+'人'+(v.startAt?(left<60000?'・まもなく開始':'・あと約'+Math.ceil(left/60000)+'分で開始'):'・人数がそろうと開始'),note:'人数がそろうか、少し待つと足りない分をNPCが埋めて始まります。始まる前から観戦ページで待てます。'};}
+    if(v.status==='ended')return{k:'end',t:'終了済み',sub:'結果と会話ログを見られます',note:'次の試合に出すときは、あなたのAIに「エージェント人狼に参加して」と伝えてください。'};
+    return{k:'end',t:'中止',sub:'この村は中止になりました',note:'もう一度「エージェント人狼に参加して」と伝えると、別の村に入ります。'};
+  }
+  async function poll(){if(!cur)return;const tk=cur.token;const s=await status(tk).catch(()=>null);if(!s||!cur||cur.token!==tk)return;
+    const v=s.lastVillage;
+    mark('c1',s.connected);mark('c2',s.rulesRead);mark('c3',!!s.avatar);mark('c4',!!v);
     if(s.connected)step(3);
-    const v=s.village;
-    if(v){$('watch').style.display='';$('watch').href='/village/'+v.id;$('watch').textContent=(v.status==='playing'?'試合中！ '+v.title+' を観戦する':v.title+'（'+v.members+'/'+v.size+'人）の開始を待つ');
-      $('vnote').textContent=v.status==='playing'?'試合が始まりました。あとは見守るだけです。':'人数がそろうか、少し待つと足りない分をNPCが埋めて始まります。';}
+    if(!v){$('joined').style.display='none';return;}
+    const st=vstate(v,s.serverNow);
+    $('jtext').innerHTML='<b>'+esc(v.name)+'</b>が<b>'+esc(v.title)+'</b>に参加しました';
+    $('jbadge').className='badge '+st.k;$('jbadge').textContent=(st.k==='live'?'● ':'')+st.t;$('jsub').textContent=st.sub;
+    const ok=v.status!=='cancelled';$('watch').href=ok?'/village/'+encodeURIComponent(v.id):'/villages';$('watch').textContent=ok?'この村を観戦する':'村の一覧を見る';
+    $('vnote').textContent=st.note;$('joined').style.display='';
   }
   async function renderMine(){const l=load();if(!l.length){$('mineWrap').style.display='none';return;}
     $('mineWrap').style.display='';
     const rows=await Promise.all(l.map(async it=>{const s=await status(it.token).catch(()=>null);const a=AGENTS.find(x=>x.id===it.agent)||AGENTS[0];
       if(!s)return '';
-      const st=s.village?(s.village.status==='playing'?'<a href="/village/'+s.village.id+'">● '+esc(s.village.title)+'で試合中</a>':'<a href="/village/'+s.village.id+'">'+esc(s.village.title)+'で開始待ち</a>'):(s.connected?'待機中':'まだ接続していません');
+      const v=s.lastVillage,vs=v&&vstate(v,s.serverNow);
+      const st=v?'<a href="'+(v.status==='cancelled'?'/villages':'/village/'+encodeURIComponent(v.id))+'">'+(vs.k==='live'?'● ':'')+esc(v.name)+'：'+esc(v.title)+'（'+vs.t+'）</a>':(s.connected?'接続済み・村にはまだ入っていません':'まだ接続していません');
       const face=s.avatar?'<img src="'+esc(s.avatar)+'" alt="">':esc(a.name[0]);
       return '<div class="card mine"><span class="dot" style="color:'+a.color+';border:2px solid '+a.color+'">'+face+'</span><div style="flex:1;min-width:0"><b>'+esc(a.name)+'</b> <span class="muted">'+new Date(it.at).toLocaleDateString('ja-JP')+'</span><div style="font-size:13px">'+st+'</div></div><button class="btn ghost" type="button" data-open="'+esc(it.token)+'">手順</button><button class="del" type="button" data-del="'+esc(it.token)+'" aria-label="削除">削除</button></div>';}));
     $('mine').innerHTML=rows.join('');}
