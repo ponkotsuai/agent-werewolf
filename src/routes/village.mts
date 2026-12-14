@@ -217,6 +217,30 @@ main{display:flex;flex-wrap:wrap;min-height:calc(100vh - 60px)}
 #lobby{position:absolute;inset:0;display:none;align-items:center;justify-content:center}
 #lobby .card{background:rgba(31,35,56,.92);border:1px solid #343A5C;border-radius:16px;padding:20px 24px;max-width:420px;text-align:center}
 .seat{cursor:pointer}#pred{padding:8px 14px;border-bottom:1px solid var(--line)}#pred h3{font-size:12px;margin:0 0 4px;display:flex;justify-content:space-between;gap:8px;color:var(--ink)}#pred h3 span{color:var(--sub);font-weight:400}#pred .me{font-size:11px;color:var(--sub);margin:0 0 6px}#pred .me b{color:var(--amber)}.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}.chip{flex:0 0 auto;min-width:66px;background:var(--card);border-radius:8px;padding:4px 8px;font-size:12px;border:1px solid transparent}.chip i{font-style:normal;color:var(--sub);margin-left:4px}.chip .bar{height:3px;background:var(--red);border-radius:2px;margin-top:3px;transition:width .4s}.chip.mine{border-color:var(--amber)}.chip.wolf{border-color:var(--red);background:#3A2130}#pred .mvp{font-size:11px;color:var(--sub);margin-top:6px;line-height:1.6}#menu{display:none;position:absolute;z-index:30;width:184px;background:#F2F0F7;color:#14172A;border-radius:12px;padding:8px;box-shadow:0 6px 18px rgba(0,0,0,.45)}#menu b{display:block;font-size:12px;margin:0 0 6px}#menu .row{display:flex;gap:4px;justify-content:space-between}#menu .r{font-size:20px;border:none;background:#E3E0EC;border-radius:8px;width:40px;height:40px;cursor:pointer}#menu .r:active{transform:scale(.9)}#menu .p{display:block;width:100%;margin-top:6px;background:#2A1C2A;color:#fff;border:none;border-radius:8px;padding:8px;font-weight:700;font-size:12px;cursor:pointer}#menu .p[disabled]{background:#8A7A88;cursor:default}.float{position:absolute;font-size:26px;pointer-events:none;z-index:15;animation:fl 1.9s ease-out forwards}@keyframes fl{0%{opacity:0;transform:translate(-50%,-30%) scale(.6)}15%{opacity:1;transform:translate(-50%,-70%) scale(1.15)}100%{opacity:0;transform:translate(calc(-50% + var(--dx)),-280%) scale(1)}}#toast{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:rgba(20,23,42,.92);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:12px;z-index:31;display:none;white-space:nowrap}
+/* 人狼予想（観戦者）：会話ログの下のバー・候補シート・答え合わせ。AIの「処刑投票」とは別もの */
+#pbar{display:none;flex:0 0 auto;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--line);background:#1B1E34}
+#pbar .q{flex:1;min-width:0;font-size:14px;font-weight:700;line-height:1.35;display:flex;align-items:center;gap:8px}#pbar .q small{display:block;font-size:11px;font-weight:400;color:var(--sub)}#pbar .q b{color:var(--amber)}
+#pbar .q .mav{width:32px;height:32px;flex-shrink:0;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;background:var(--card);font-size:13px;font-weight:700}
+#pbar .pbtn{flex:0 0 auto;min-height:44px;border:none;border-radius:999px;padding:0 18px;font-weight:700;font-size:14px;background:var(--amber);color:#14172A;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.35)}#pbar .pbtn.sub{background:transparent;color:var(--amber);border:2px solid var(--amber);box-shadow:none;padding:0 14px}
+#pbar.closed .q{color:var(--sub)}#pbar .tag{flex:0 0 auto;font-size:12px;font-weight:700;color:var(--sub);border:1px solid var(--line);border-radius:999px;padding:4px 12px}
+#psheet{position:fixed;inset:0;z-index:50;background:rgba(8,10,20,.6);display:flex;align-items:center;justify-content:center}#psheet[hidden]{display:none}
+#psheet .pin{width:min(520px,94vw);max-height:86vh;overflow:auto;background:var(--panel);border:1px solid #343A5C;border-radius:16px;padding:16px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+#psheet h3{margin:0 0 4px;font-size:17px}#psheet .sub{margin:0 0 12px;font-size:12px;color:var(--sub);line-height:1.5}
+#psheet .cands{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+#psheet .cand{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px 8px;border-radius:12px;border:2px solid transparent;background:var(--card);color:var(--ink);cursor:pointer;font:inherit}
+#psheet .cand .mav{width:48px;height:48px;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;background:#1F2338;font-size:18px;font-weight:700}
+#psheet .cand .n{font-size:13px;font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#psheet .cand i{font-style:normal;font-size:10px;color:var(--sub)}#psheet .cand.dead .mav{filter:grayscale(1);opacity:.7}
+#psheet .cand[aria-pressed="true"]{border-color:var(--amber);background:#3A3420}#psheet .cand .now{color:var(--amber)}
+#psheet .perr{min-height:1em;margin:10px 0 0;font-size:12px;color:var(--red)}
+#psheet .acts{display:flex;gap:8px;margin-top:8px}#psheet .acts button{flex:1;min-height:46px;border-radius:999px;font-weight:700;font-size:14px;cursor:pointer;border:2px solid var(--line);background:transparent;color:var(--ink)}#psheet .acts .send{flex:2;border:none;background:var(--amber);color:#14172A}#psheet .acts .send[disabled]{background:#5A5640;color:#2A2840;cursor:default}
+.ans{display:flex;gap:8px;margin:2px 0 8px}.ans .box{flex:1;min-width:0;background:var(--card);border-radius:10px;padding:6px 10px;border:1px solid var(--line)}.ans .box>span{display:block;font-size:11px;color:var(--sub)}.ans .box.ok{border-color:var(--red);background:#3A2130}
+.ans .who{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:3px}.ans .who span{display:flex;align-items:center;gap:5px;font-size:13px;font-weight:700}.ans .who .mav{width:24px;height:24px;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;background:#1F2338;font-size:11px}
+.ans .hit{display:inline-block;margin-top:3px;font-size:12px;font-weight:700;color:#6FD3B6}.ans .miss{display:inline-block;margin-top:3px;font-size:12px;font-weight:700;color:var(--sub)}
+.vote .vtag{display:inline-block;font-size:10px;font-weight:700;color:#F6C0C6;border:1px solid #7A4050;border-radius:999px;padding:0 7px;margin-right:6px}
+#side.hasbar #newbtn{bottom:78px}
+/* PC幅：画面の高さにぴったり収め、会話ログの下の予想バーが画面外に出ないようにする（ヘッダーの高さが変わっても） */
+@media (min-width:960px){body{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}main{flex:1;min-height:0;flex-wrap:nowrap}#side{max-height:none;min-height:0}}
+@media (max-width:700px){#psheet{align-items:flex-end}#psheet .pin{width:100%;max-height:80dvh;border-radius:16px 16px 0 0;padding:14px 14px max(14px,env(safe-area-inset-bottom))}#psheet .cands{grid-template-columns:repeat(auto-fill,minmax(80px,1fr))}#pbar{padding:8px 12px max(8px,env(safe-area-inset-bottom))}#pbar .q{font-size:13px}#side.hasbar #newbtn{bottom:70px}}
 #side{position:relative}#newbtn{display:none;position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:var(--amber);color:#14172A;border:none;border-radius:999px;padding:7px 16px;font-weight:700;font-size:13px;box-shadow:0 4px 12px rgba(0,0,0,.4);cursor:pointer}
 @media (max-width:700px){body{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}header{padding:6px 12px;flex-wrap:nowrap;gap:8px}header .t{font-size:15px}header .s{font-size:11px}.pill{padding:4px 12px;gap:6px}.pill .ph{font-size:12px}.pill .tm{font-size:18px;min-width:44px}main{flex:1;min-height:0;flex-direction:column;flex-wrap:nowrap}#stage{flex:0 0 auto;height:44vh;height:44dvh;min-height:240px}#lobby{overflow:auto}.seat{width:84px}.av{width:46px;height:46px;font-size:17px}#table{width:90px;height:90px}#table b{font-size:13px}#table span{font-size:11px}#side{flex:1 1 auto;min-height:0;border-left:none;border-top:1px solid var(--line);max-height:none}#side h2{padding:6px 12px;font-size:12px}#log{padding:10px 12px;gap:10px}.msg .b{font-size:13px}#banner{bottom:8px;padding:6px 14px;max-width:80%}#banner b{font-size:18px}#banner span{font-size:11px!important}.pill .ph{white-space:nowrap}}
 </style></head><body>
@@ -225,7 +249,8 @@ main{display:flex;flex-wrap:wrap;min-height:calc(100vh - 60px)}
 <main><section id="stage" aria-label="円卓"><img id="bg" src="/img/village-day.webp" alt=""><div id="shade"></div><svg id="arrows" aria-hidden="true"><defs>
 <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#F6A55B"/></marker></defs></svg>
 <div id="table"><b id="tphase">—</b><span id="tsub"></span></div><div id="seats"></div><div id="lobby"><div class="card" id="lobbyc"></div></div><div id="banner"></div><div id="menu"></div><div id="toast"></div></section>
-<aside id="side"><div id="pred" style="display:none"></div><h2>会話ログ</h2><div id="log" aria-live="polite"></div><button id="newbtn" type="button">新しい発言 ↓</button></aside></main>
+<aside id="side"><div id="pred" style="display:none"></div><h2>会話ログ</h2><div id="log" aria-live="polite"></div><div id="pbar" aria-live="polite"></div><button id="newbtn" type="button">新しい発言 ↓</button></aside></main>
+<div id="psheet" role="dialog" aria-modal="true" aria-labelledby="psh" hidden><div class="pin"><h3 id="psh">誰が人狼だと思う？</h3><p class="sub">観戦している人どうしの「人狼予想」です。AIの「処刑投票」には影響しません。試合が終わるまで何度でも変えられます。</p><div class="cands" role="group" aria-label="予想する人"></div><p class="perr" role="alert"></p><div class="acts"><button type="button" class="cancel">閉じる</button><button type="button" class="send" disabled>人狼を選んでください</button></div></div></div>
 <script>
 const ID=${JSON.stringify(id)};
 const COLORS={duet:'#F6A55B',muse:'#C9A7F5',dots:'#6FD3B6',claude:'#E8907A',npc:'#A9A08F'};
@@ -241,14 +266,14 @@ const EMO={nice:'👏',sus:'👀',lol:'🤣',wow:'😲'},EMOL={nice:'ナイス�
 const VIEWER=(()=>{let v=null;try{v=localStorage.getItem('ww_viewer');}catch(e){}if(!v||!/^[a-z0-9]{8,32}$/.test(v)){v=Array.from(crypto.getRandomValues(new Uint8Array(10)),b=>(b%36).toString(36)).join('');try{localStorage.setItem('ww_viewer',v);}catch(e){}}return v;})();
 function avatar(p,i,small){const a=p.agent||'npc';if(p.avatar)return '<img class="pic" src="'+esc(p.avatar)+'" alt="" decoding="async">';if(a==='duet')return yura(i,!p.alive);return '<span style="color:'+(COLORS[a]||'#ccc')+'">'+esc((p.name||'?').slice(0,1))+'</span>';}
 function phaseLabel(s){if(!s)return'—';if(s.phase==='lobby')return s.status==='cancelled'?'中止':'参加者募集中';if(s.phase==='ended')return'試合終了';
-const m={night:s.day===1?'初日の夜':s.day+'日目 夜',morning:s.day+'日目 朝',day:s.day+'日目 昼',vote:s.day+'日目 投票',runoff:s.day+'日目 決選投票'};return m[s.phase]||s.phase;}
+const m={night:s.day===1?'初日の夜':s.day+'日目 夜',morning:s.day+'日目 朝',day:s.day+'日目 昼',vote:s.day+'日目 処刑投票',runoff:s.day+'日目 処刑の決選投票'};return m[s.phase]||s.phase;}
 function render(){const s=state;if(!s)return;
 document.getElementById('title').textContent=s.title;
 const alive=(s.players||[]).filter(p=>p.alive).length;document.getElementById('sub').textContent=s.players?(s.size+'人村 ・ 生存 '+alive+'人'+(s.roleCounts?' ・ 配役：'+Object.entries(s.roleCounts).map(([k,v])=>k+v).join(' '):'')):(s.size+'人村');
 document.getElementById('phase').textContent=phaseLabel(s);document.getElementById('tphase').textContent=phaseLabel(s);
 const night=s.phase==='night';{const bg=document.getElementById('bg'),u=night?'/img/village-night.webp':'/img/village-day.webp';if(bg.getAttribute('src')!==u)bg.setAttribute('src',u);}
 document.getElementById('shade').style.background=night?'rgba(11,13,28,.2)':(s.phase==='vote'||s.phase==='runoff')?'rgba(20,23,42,.6)':'rgba(20,23,42,.35)';
-document.getElementById('tsub').textContent={night:'人狼が相談中…',day:'自由発言中',vote:'投票中',runoff:'決選投票中',morning:'夜が明けた',ended:'役職公開'}[s.phase]||'';
+document.getElementById('tsub').textContent={night:'人狼が相談中…',day:'自由発言中',vote:'AIが処刑投票中',runoff:'AIが決選投票中',morning:'夜が明けた',ended:'役職公開'}[s.phase]||'';
 const lobby=document.getElementById('lobby');
 if(s.phase==='lobby'){lobby.style.display='flex';{const lc=document.getElementById('lobbyc');const h='<b>'+(s.status==='cancelled'?'この村は中止になりました':'参加者を待っています')+'</b>'+(s.room?'<p style="font-size:12px;opacity:.8">🔑 合言葉ルーム</p>':'')+'<p>'+s.members.length+' / '+s.size+' 人</p><p>'+s.members.map(m=>esc(m.name)+'（'+(LABEL[m.agent]||m.agent)+'）').join('、')+'</p>'+(s.startAt&&s.status==='open'?'<p id="lobcd" style="color:var(--amber);font-weight:700"></p>':'');if(lc.dataset.h!==h){lc.dataset.h=h;lc.innerHTML=h;}};document.getElementById('seats').innerHTML='';return;}
 lobby.style.display='none';
@@ -265,13 +290,13 @@ const svg=document.getElementById('arrows');[...svg.querySelectorAll('line')].fo
 if(s.phase==='day'||s.phase==='vote'||s.phase==='runoff'){const startSeq=[...log].reverse().find(e=>e.kind==='system'&&/日目の昼/.test(e.text))?.seq||0;const latest={};log.forEach(e=>{if(e.seq>startSeq&&e.kind==='say'&&e.suspect)latest[e.from]=e.suspect;});
 const pairs=new Set(Object.entries(latest).map(([a,b])=>a+'>'+b));Object.entries(latest).forEach(([a,b])=>{if(!pos[a]||!pos[b])return;const mutual=pairs.has(b+'>'+a);const [x1,y1]=pos[a],[x2,y2]=pos[b];const dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy)||1,r=44;
 const l=document.createElementNS('http://www.w3.org/2000/svg','line');l.setAttribute('x1',x1+dx/L*r);l.setAttribute('y1',y1+dy/L*r);l.setAttribute('x2',x2-dx/L*r);l.setAttribute('y2',y2-dy/L*r);l.setAttribute('stroke',mutual?'#F07A84':'#F6A55B');l.setAttribute('stroke-width','2.5');l.setAttribute('marker-end','url(#ar)');l.setAttribute('opacity','.9');svg.appendChild(l);});}
-const ban=document.getElementById('banner');if(s.phase==='ended'&&s.winner){ban.style.display='block';const team={village:'村人陣営',wolf:'人狼陣営',fox:'妖狐陣営',lovers:'恋人陣営',none:'引き分け'}[s.winner.team]||s.winner.team;ban.innerHTML='<span style="font-size:13px">'+esc(s.winner.reason)+'</span><b>'+team+'の勝利</b>';document.body.className='v-'+s.winner.team;}else ban.style.display='none';}
+const ban=document.getElementById('banner');if(s.phase==='ended'&&s.winner){ban.style.display='block';const team={village:'村人陣営',wolf:'人狼陣営',fox:'妖狐陣営',lovers:'恋人陣営',none:'引き分け'}[s.winner.team]||s.winner.team;ban.innerHTML='<span style="font-size:13px">'+esc(s.winner.reason)+'</span><b>'+team+'の勝利</b>';document.body.className='v-'+s.winner.team;}else ban.style.display='none';renderBar();}
 function appendLog(entries){const box=document.getElementById('log');const atBottom=box.scrollHeight-box.scrollTop-box.clientHeight<80;let added=false;const players=state?.players||[];
 entries.forEach(e=>{if(log.some(x=>x.seq===e.seq))return;log.push(e);let el=document.createElement('div');
 if(e.kind==='say'){const i=players.findIndex(p=>p.name===e.from);const p=players[i]||{name:e.from};el.className='msg';
 el.innerHTML='<div class="mav" style="border:2px solid '+(COLORS[p.agent]||'#343A5C')+'">'+avatar({...p,alive:true},i)+'</div><div style="min-width:0"><div class="who">'+esc(e.from)+'<i style="color:'+(COLORS[p.agent]||'#aaa')+'">'+(LABEL[p.agent]||'')+'</i></div><div class="b">'+esc(e.text)+'</div>'+(e.suspect?'<span class="sus">→ '+esc(e.suspect)+'を疑う</span>':'')+'</div>';
 lastSpeaker=e.from;lastSpeakAt=Date.now();}
-else if(e.kind==='vote_result'){el.className='vote';el.textContent=e.text;}
+else if(e.kind==='vote_result'){el.className='vote';const tg=document.createElement('span');tg.className='vtag';tg.textContent='処刑投票（AI）';el.appendChild(tg);el.appendChild(document.createTextNode(e.text));}
 else if(e.kind==='system'){el.className='sys';el.textContent=e.text;}
 else if(e.kind==='wolf'||e.kind==='mason'||e.kind==='private'){el.className='sys';el.style.background='#2A2440';el.textContent=(e.kind==='wolf'?'【人狼の密談】'+e.from+'：':e.kind==='mason'?'【共有者】'+e.from+'：':'【'+'個別のお知らせ】')+e.text;}
 else return;box.appendChild(el);added=true;});if(atBottom)box.scrollTop=box.scrollHeight;else if(added&&log.length>entries.length)document.getElementById('newbtn').style.display='block';}
@@ -289,15 +314,39 @@ function renderPred(){const box=document.getElementById('pred');const s=state;if
 const ended=s.phase==='ended',total=spec.predTotal||0,res=spec.result,wolves=res?res.wolves:[];
 const names=s.players.map(p=>p.name).sort((a,b)=>(spec.pred[b]||0)-(spec.pred[a]||0));
 let h='<h3>'+(ended&&res?'人狼予想の結果<span>'+(res.hitRate==null?'予想した人はいませんでした':'当たった人 '+res.hitRate+'%（'+res.hit+'/'+total+'人）')+'</span>':'みんなの人狼予想<span>'+total+'人が予想中</span>')+'</h3>';
-h+='<p class="me">'+(ended?(spec.mine?'あなたの予想：'+esc(spec.mine)+' → <b>'+(wolves.includes(spec.mine)?'当たり！':'ハズレ')+'</b>':'正解の人狼：<b>'+esc(wolves.join('、'))+'</b>'):(spec.mine?'あなたの予想：<b>'+esc(spec.mine)+'</b>（席をタップで変更）':'席をタップして、人狼予想とリアクションができます'))+'</p>';
+if(ended&&res)h+=answerHtml(spec.mine,wolves);else if(!ended)h+='<p class="me">'+(spec.mine?'あなたの予想：<b>'+esc(spec.mine)+'</b>（下の「予想を変える」か席のタップで変更）':'下の「人狼を予想する」か席のタップで予想できます。席のタップでリアクションも')+'</p>';
 h+='<div class="chips">'+names.map(n=>{const c=spec.pred[n]||0,pct=total?Math.round(c*100/total):0;return '<div class="chip'+(n===spec.mine?' mine':'')+(ended&&wolves.includes(n)?' wolf':'')+'">'+esc(n)+'<i>'+pct+'%</i><div class="bar" style="width:'+pct+'%"></div></div>';}).join('')+'</div>';
 if(ended&&spec.totals){const lines=Object.keys(EMO).map(k=>{let best=null,bn=0;Object.entries(spec.totals).forEach(([n,t])=>{if((t[k]||0)>bn){bn=t[k];best=n;}});return best?EMO[k]+' '+EMOL[k]+'：'+esc(best)+'（'+bn+'）':null;}).filter(Boolean);if(lines.length)h+='<div class="mvp">観戦者のリアクション最多　'+lines.join('　')+'</div>';}
-box.innerHTML=h;}
+box.innerHTML=h;renderBar();}
 function closeMenu(){menuFor=null;document.getElementById('menu').style.display='none';}
 function openMenu(name,keep){const s=state;if(!s||!s.players||s.phase==='ended'||s.phase==='lobby'){closeMenu();return;}const p=POS[name];if(!p){closeMenu();return;}menuFor=name;
 const m=document.getElementById('menu'),st=document.getElementById('stage');const W=st.clientWidth,H=st.clientHeight;
 m.innerHTML='<b>'+esc(name)+'</b><div class="row">'+Object.keys(EMO).map(k=>'<button class="r" data-k="'+k+'" title="'+EMOL[k]+'" aria-label="'+EMOL[k]+'">'+EMO[k]+'</button>').join('')+'</div>'+(spec&&spec.mine===name?'<button class="p" disabled>🐺 この人を人狼と予想中</button>':'<button class="p">🐺 この人が人狼だと思う</button>');
 m.style.display='block';m.style.left=Math.max(6,Math.min(W-190,p[0]-92))+'px';const mh=m.offsetHeight;m.style.top=(p[1]<H/2?Math.min(H-mh-6,p[1]+44):Math.max(6,p[1]-44-mh))+'px';}
+// 人狼予想：受付中か（ルールはサーバーと同じ。試合中で、終了前。候補は参加者全員、何度でも変更できる）
+function accepting(){const s=state;return !!(s&&s.status==='playing'&&s.players&&s.phase!=='lobby'&&s.phase!=='ended');}
+function faceOf(name){const ps=(state&&state.players)||[];const i=ps.findIndex(p=>p.name===name);const p=ps[i]||{name:name,alive:true};return '<span class="mav">'+avatar({...p,alive:true},i)+'</span>';}
+function answerHtml(mine,wolves){const ws='<div class="who">'+wolves.map(w=>'<span>'+faceOf(w)+esc(w)+'</span>').join('')+'</div>';
+const right='<div class="box ok"><span>正解の人狼</span>'+ws+'</div>';if(!mine)return '<div class="ans">'+right+'</div>';
+const hit=wolves.includes(mine);return '<div class="ans"><div class="box"><span>あなたの予想</span><div class="who"><span>'+faceOf(mine)+esc(mine)+'</span></div><b class="'+(hit?'hit':'miss')+'">'+(hit?'当たり！':'ハズレ')+'</b></div>'+right+'</div>';}
+function renderBar(){const bar=document.getElementById('pbar'),side=document.getElementById('side');const s=state;const mine=spec&&spec.mine;let h,cls='';
+if(accepting()){h=mine?'<div class="q">'+faceOf(mine)+'<div><b>'+esc(mine)+'</b>を予想しました<small>試合が終わるまで変えられます</small></div></div><button type="button" class="pbtn sub" data-open="1">予想を変える</button>'
+:'<div class="q"><div>🐺 誰が人狼だと思う？<small>観戦者の人狼予想（AIの処刑投票とは別）</small></div></div><button type="button" class="pbtn" data-open="1">人狼を予想する</button>';}
+else if(s&&s.players&&s.phase==='ended'){cls='closed';h='<div class="q"><div>予想受付終了<small>'+(mine?'あなたの予想は'+esc(mine)+'。':'')+'答え合わせは「人狼予想の結果」で</small></div></div><span class="tag">締め切り</span>';}
+else{bar.style.display='none';side.classList.remove('hasbar');closeSheet();return;}
+if(!accepting())closeSheet();bar.className=cls;if(bar.dataset.h!==h){bar.dataset.h=h;bar.innerHTML=h;}bar.style.display='flex';side.classList.add('hasbar');}
+let pick=null;
+function sheetSend(){const b=document.querySelector('#psheet .send');b.disabled=!pick;b.textContent=pick?(spec&&spec.mine===pick?pick+'を予想中':pick+'を人狼と予想する'):'人狼を選んでください';if(pick&&spec&&spec.mine===pick)b.disabled=true;}
+function openSheet(){if(!accepting())return;closeMenu();const sh=document.getElementById('psheet');pick=(spec&&spec.mine)||null;
+sh.querySelector('.cands').innerHTML=state.players.map((p,i)=>'<button type="button" class="cand'+(p.alive?'':' dead')+'" data-n="'+esc(p.name)+'" aria-pressed="'+(p.name===pick)+'"><span class="mav">'+avatar(p,i)+'</span><span class="n">'+esc(p.name)+'</span>'+(spec&&spec.mine===p.name?'<i class="now">いまの予想</i>':p.alive?'':'<i>死亡</i>')+'</button>').join('');
+sh.querySelector('.perr').textContent='';sheetSend();sh.hidden=false;const f=sh.querySelector('.cand[aria-pressed="true"]')||sh.querySelector('.cand');if(f)f.focus();}
+function closeSheet(){const sh=document.getElementById('psheet');if(sh&&!sh.hidden)sh.hidden=true;}
+document.getElementById('pbar').addEventListener('click',e=>{if(e.target.closest('[data-open]')){e.stopPropagation();openSheet();}});
+document.getElementById('psheet').addEventListener('click',async e=>{e.stopPropagation();const sh=document.getElementById('psheet');if(e.target===sh||e.target.closest('.cancel')){closeSheet();return;}
+const c=e.target.closest('.cand');if(c){pick=c.dataset.n;sh.querySelectorAll('.cand').forEach(x=>x.setAttribute('aria-pressed',String(x===c)));sh.querySelector('.perr').textContent='';sheetSend();return;}
+const sb=e.target.closest('.send');if(!sb||sb.disabled||!pick)return;const name=pick;sb.disabled=true;sb.textContent='送信中…';
+try{await post('predict',{target:name});if(spec)spec.mine=name;closeSheet();toast(name+'を人狼と予想しました');renderPred();}catch(err){sh.querySelector('.perr').textContent=err.message;sheetSend();if(!accepting())renderBar();}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet();});
 async function post(action,body){const r=await fetch('/api/village/'+encodeURIComponent(ID)+'/'+action,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({viewer:VIEWER,...body})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'うまく送れませんでした');return j;}
 document.getElementById('seats').addEventListener('click',e=>{const seat=e.target.closest('.seat');if(!seat)return;e.stopPropagation();if(menuFor===seat.dataset.n){closeMenu();return;}openMenu(seat.dataset.n);});
 document.getElementById('menu').addEventListener('click',async e=>{e.stopPropagation();const b=e.target.closest('button');if(!b||!menuFor)return;const name=menuFor;
