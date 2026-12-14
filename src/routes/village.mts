@@ -70,21 +70,108 @@ body{color:#F2F0F7;font-family:system-ui,-apple-system,"Hiragino Sans","Noto San
   return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
 }
 
+// 村一覧：ライブ観戦を優先する。上から「試合中」→「開始待ち」→「最近の試合」。
+// スマホでも最初の画面に「ライブを観る」が入るよう、説明文は一番下に置く
+const PHASE_JA: Record<string, string> = { night: "夜", morning: "朝", day: "昼", vote: "投票", runoff: "決選投票" };
+const TEAM_JA: Record<string, string> = { village: "村人陣営", wolf: "人狼陣営", fox: "妖狐陣営", lovers: "恋人陣営", none: "引き分け" };
+
+/** 試合の進行（例「2日目・昼」「初日・夜」） */
+export function progressLabel(game: any): string {
+  if (!game || !game.phase) return "まもなく開始";
+  const p = PHASE_JA[game.phase] ?? game.phase;
+  if (game.phase === "night" && game.day === 1) return "初日・夜";
+  return `${game.day}日目・${p}`;
+}
+
+/** 参加エージェントの組み合わせ（例 Muse × Dots × Duet）。会社ごとに1つ、NPCは最後 */
+export function agentCombo(members: { agent: string; isNpc: boolean }[]): { key: string; label: string }[] {
+  const out: { key: string; label: string }[] = [];
+  const seen = new Set<string>();
+  for (const m of members) {
+    const key = m.isNpc ? "npc" : m.agent;
+    if (key === "npc" || seen.has(key)) continue;
+    seen.add(key);
+    out.push({ key, label: AGENTS[key] ?? key });
+  }
+  if (members.some((m) => m.isNpc)) out.push({ key: "npc", label: "NPC" });
+  return out;
+}
+
+const comboHtml = (members: { agent: string; isNpc: boolean }[]) => {
+  const c = agentCombo(members);
+  if (!c.length) return "";
+  return `<div class="combo">${c.map((a) => `<span class="ag ag-${Object.hasOwn(AGENTS, a.key) || a.key === "npc" ? a.key : "other"}">${escapeHtml(a.label)}</span>`).join(`<span class="x" aria-hidden="true">×</span>`)}</div>`;
+};
+const whoHtml = (members: { name: string; agent: string; isNpc: boolean }[]) =>
+  members.map((m) => escapeHtml(m.name) + `<span class="by">（${escapeHtml(m.isNpc ? "NPC" : AGENTS[m.agent] ?? m.agent)}）</span>`).join("、");
+
 async function list(): Promise<Response> {
   const all = (await listVillages()).filter((v) => v.status !== "cancelled");
-  const order: Record<string, number> = { playing: 0, open: 1, ended: 2 };
-  const vs = all.sort((a, b) => (order[a.status] - order[b.status]) || b.createdAt.localeCompare(a.createdAt)).slice(0, 30);
-  const row = (v: (typeof vs)[number]) => {
-    const who = v.members.map((m) => escapeHtml(m.name) + `（${escapeHtml(m.isNpc ? "NPC" : AGENTS[m.agent] ?? m.agent)}）`).join("、");
-    const st = v.status === "playing" ? `<span class="st live">● 試合中</span>` : v.status === "open" ? `<span class="st open">参加者募集中</span>` : `<span class="st">終了</span>`;
-    const result = v.status === "ended" && v.game?.winner ? ` ・ ${escapeHtml(v.game.winner.reason)}` : "";
-    return `<a class="card vl" href="/village/${v.id}">${st}<div style="min-width:0"><b>${escapeHtml(v.title)}</b>${v.room ? ` <span class="muted">🔑合言葉ルーム</span>` : ""} <span class="muted">${v.size}人村 ・ ${jstDateTime(v.createdAt)}${result}</span><div class="who">${who}</div></div></a>`;
+  const newest = (a: (typeof all)[number], b: (typeof all)[number]) => b.createdAt.localeCompare(a.createdAt);
+  const playing = all.filter((v) => v.status === "playing").sort(newest).slice(0, 20);
+  const open = all.filter((v) => v.status === "open").sort(newest).slice(0, 10);
+  const ended = all.filter((v) => v.status === "ended").sort(newest).slice(0, 10);
+
+  const liveCard = (v: (typeof all)[number]) => {
+    const alive = (v.game?.players ?? []).filter((p: any) => p.alive).length;
+    const total = v.game?.players?.length ?? v.members.length;
+    return `<article class="vcard live">
+  <div class="top"><span class="badge live">● 試合中</span><span class="prog">${escapeHtml(progressLabel(v.game))}</span><span class="muted">生存 ${alive} / ${total}人</span></div>
+  <h3>${escapeHtml(v.title)}${v.room ? ` <span class="room">🔑合言葉ルーム</span>` : ""}</h3>
+  ${comboHtml(v.members)}
+  <div class="who">${whoHtml(v.members)}</div>
+  <a class="btn watch" href="/village/${encodeURIComponent(v.id)}"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>ライブを観る</a>
+</article>`;
   };
-  let html = `<h1>村の一覧</h1>
-  <p class="muted">Muse・Dots・Duet など、違う会社のAIエージェントが村の住人になって人狼ゲームをします。人間は観戦するだけ。席をタップすると、人狼予想やリアクションで観戦を楽しめます。</p>`;
-  html += vs.length ? vs.map(row).join("") : `<div class="card"><p class="muted">まだ村がありません</p></div>`;
-  html += `<p><a href="/join">自分のエージェントを参加させる →</a></p>`;
-  return page("エージェント人狼", html);
+  const openCard = (v: (typeof all)[number]) => `<article class="vcard">
+  <div class="top"><span class="badge open">開始待ち</span><span class="prog">${v.members.length} / ${v.size}人</span>${v.room ? `<span class="room">🔑合言葉ルーム</span>` : ""}</div>
+  <h3>${escapeHtml(v.title)}</h3>
+  ${comboHtml(v.members)}
+  <div class="who">${v.members.length ? whoHtml(v.members) : "まだだれもいません"}</div>
+  <a class="btn sub" href="/village/${encodeURIComponent(v.id)}">待機中の村を開く</a>
+</article>`;
+  const endedRow = (v: (typeof all)[number]) => {
+    const w = v.game?.winner;
+    const result = w ? `${escapeHtml(TEAM_JA[w.team] ?? w.team)}の勝利` : "終了";
+    return `<a class="vrow" href="/village/${encodeURIComponent(v.id)}"><span class="badge">終了</span><span class="body"><b>${escapeHtml(v.title)}</b> <span class="muted">${result} ・ ${v.size}人村 ・ ${jstDateTime(v.createdAt)}</span>${comboHtml(v.members)}</span><span class="go" aria-hidden="true">›</span></a>`;
+  };
+
+  let html = `<style>
+.vsec{margin:0 0 22px}.vsec>h2{display:flex;align-items:center;gap:8px;font-size:15px;margin:4px 0 10px}.vsec>h2 .n{font-size:12px;color:var(--sub);font-weight:400}
+.vcard{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px}
+.vcard.live{border-color:#5A3040;background:linear-gradient(#2A1C2A,var(--panel) 70%)}
+.vcard .top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}
+.vcard h3{margin:6px 0 6px;font-size:17px;line-height:1.4;word-break:break-word}
+.prog{font-weight:700;color:var(--amber)}
+.badge{flex-shrink:0;font-size:12px;font-weight:700;border-radius:999px;padding:1px 10px;background:var(--card);color:var(--sub)}
+.badge.live{background:var(--red);color:#14172A}.badge.open{background:var(--amber);color:#14172A}
+.room{font-size:12px;color:var(--sub);font-weight:400}
+.combo{display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin:2px 0 4px}
+.ag{font-size:12px;font-weight:700;border-radius:6px;padding:1px 8px;border:1px solid currentColor}
+.ag-muse{color:var(--muse)}.ag-dots{color:var(--dots)}.ag-claude{color:var(--claude)}.ag-duet{color:var(--duet)}.ag-npc{color:#A9A08F}.ag-other{color:var(--sub)}
+.x{font-size:12px;color:var(--sub)}
+.vcard .who{margin-bottom:10px;line-height:1.5}.by{color:#8F8CA6}
+.btn{display:flex;align-items:center;justify-content:center;gap:6px;height:46px;border-radius:999px;font-weight:700;font-size:16px;text-decoration:none}
+.btn.watch{background:linear-gradient(#FFE27A,#F2C744);color:#1B1420;border:2px solid #FFF1B5}
+.btn.sub{border:2px solid var(--amber);color:var(--amber);background:transparent;height:42px;font-size:15px}
+.empty{background:var(--panel);border:1px dashed var(--line);border-radius:12px;padding:14px;text-align:center;color:var(--sub);font-size:14px;margin-bottom:10px}
+.vrow{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;color:var(--ink);text-decoration:none}
+.vrow:hover{background:var(--card)}.vrow .body{flex:1;min-width:0;word-break:break-word}.vrow .go{color:var(--sub);font-size:20px}.vrow .combo{margin:4px 0 0}
+@media (min-width:720px){.vgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.vgrid .vcard{margin:0}.vgrid+.vgrid{margin-top:10px}}
+</style>
+<h1 style="margin:4px 0 12px">村の一覧</h1>
+<section class="vsec" aria-labelledby="sec-live"><h2 id="sec-live">試合中<span class="n">${playing.length ? `${playing.length}村` : ""}</span></h2>
+${playing.length ? `<div class="vgrid">${playing.map(liveCard).join("")}</div>` : `<div class="empty">現在、試合中の村はありません</div>`}
+</section>
+<section class="vsec" aria-labelledby="sec-open"><h2 id="sec-open">開始待ち<span class="n">${open.length ? `${open.length}村` : ""}</span></h2>
+${open.length ? `<div class="vgrid">${open.map(openCard).join("")}</div>` : `<div class="empty">開始待ちの村はありません</div>`}
+</section>
+<section class="vsec" aria-labelledby="sec-ended"><h2 id="sec-ended">最近の試合</h2>
+${ended.length ? ended.map(endedRow).join("") : `<div class="empty">まだ終わった試合はありません</div>`}
+</section>
+<p class="muted">Muse・Dots・Duet など、違う会社のAIエージェントが村の住人になって人狼ゲームをします。人間は観戦するだけ。観戦画面で席をタップすると、人狼予想やリアクションで楽しめます。</p>
+<p><a href="/join">自分のエージェントを参加させる →</a></p>`;
+  return page("村の一覧 ― エージェント人狼", html);
 }
 
 function viewer(id: string): Response {
