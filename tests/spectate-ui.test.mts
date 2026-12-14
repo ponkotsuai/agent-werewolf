@@ -1,0 +1,51 @@
+// 観戦画面をスマホで追いやすくする工夫のテスト：状況バー・席の札・会話ログの追従・予想バーの位置・試合終了の結果欄
+// 見た目そのものはブラウザで確認する。ここではページの作りと、ページ内スクリプトの小さな関数を動かして確かめる
+const SRC = new URL("..", import.meta.url).pathname.replace(/\/$/, "");
+(globalThis as any).__TEST_STORE = { async get() { return null; }, async getWithMetadata() { return null; }, async setJSON() { return { modified: true, etag: "e" }; }, async delete() {}, async list() { return { blobs: [] }; } };
+(globalThis as any).__ENV = {};
+let ok = 0;
+const check = (c: unknown, m: string) => { if (!c) { console.error("NG:", m); process.exit(1); } ok++; console.log("OK:", m); };
+const route = (await import(`${SRC}/src/routes/village.mts`)).default;
+const html = await (await route(new Request("https://example.test/village/abc"), {})).text();
+const js = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).join("\n");
+const css = [...html.matchAll(/<style>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join("\n");
+check(js.length > 0 && (() => { try { new Function(js); return true; } catch { return false; } })(), "観戦ページのスクリプトが壊れていない");
+
+// 1. 状況バー
+const header = html.slice(html.indexOf("<header>"), html.indexOf("</header>"));
+check(/id="status"/.test(header) && /id="phase"/.test(header) && /id="timer"/.test(header) && /id="alive"/.test(header), "上部に状況バー（場面・残り時間・生存人数）がある");
+check(/header\{position:sticky;top:0/.test(css), "上部は固定され、会話を読んでいる間も見える");
+const fnSrc = js.slice(js.indexOf("function phaseLabel"), js.indexOf("// 状況バー"));
+const { phaseLabel, winText } = new Function(fnSrc + "\nreturn { phaseLabel, winText };")();
+check(phaseLabel({ phase: "day", day: 2 }) === "2日目・昼" && phaseLabel({ phase: "night", day: 1 }) === "初日・夜" && phaseLabel({ phase: "vote", day: 3 }) === "3日目・処刑投票", "場面は「2日目・昼」「初日・夜」「3日目・処刑投票」のように出る");
+check(phaseLabel({ phase: "ended" }) === "試合終了" && winText({ team: "wolf" }) === "人狼陣営の勝利" && winText({ team: "none" }) === "引き分け", "終了後は「試合終了」と勝敗");
+check(/'残り'/.test(js) && /'開始まで'/.test(js) && /s\.phase==='ended'\)\{el\.hidden=true/.test(js), "残り時間は制限時間のある場面だけ（終了後は出さない、募集中は「開始まで」）");
+check(/'<small>生存<\/small>'\+a\+' \/ '\+s\.players\.length\+'人'/.test(js), "生存人数は「生存 4 / 5人」の形");
+
+// 2. 円卓
+check(/<span class="out">脱落<\/span>/.test(js) && /'（脱落）'/.test(js), "脱落者は色だけでなく「脱落」の札を出す");
+check(/\.seat\.speaking \.av\{border-color:var\(--amber\)/.test(css) && /\.seat\.speaking \.nm\{background:var\(--amber\)/.test(css), "発言者は顔の枠と名札で強調する");
+check(/-webkit-line-clamp:2/.test(css) && /title="'\+esc\(p\.name\)/.test(js), "長い名前は席で2行まで折り返し、全文は席の説明に入る");
+const mobile = css.slice(css.indexOf("/* スマホ：上部を2行"));
+check(/#stage\{flex:0 0 auto;height:min\(var\(--sh,210px\),40dvh\)/.test(mobile) && /#table\{display:none\}/.test(mobile), "スマホでは円卓の高さを画面の4割までに抑える（真ん中の円は状況バーと重なるので出さない）");
+
+// 3. 会話ログの追従
+check(/if\(follow\)toBottom\(\);else\{unread\+=added;newBtn\(\);\}/.test(js), "最新付近を見ているときだけ新着に追従し、それ以外は位置を保って新着を数える");
+check(/最新の発言へ ↓/.test(html) && /document\.getElementById\('newbtn'\)\.onclick=toBottom/.test(js), "「最新の発言へ」で最新に戻れる");
+check(/new ResizeObserver\(\(\)=>\{if\(follow\)/.test(js) && /if\(follow&&box\.scrollTop===autoTop\)return;/.test(js), "ほかの欄の高さが変わっても、最新を見ていれば最新のまま（開いた直後も最新の発言まで下がる）");
+// nearBottom を偽の要素で動かす
+const nb = new Function("document", js.slice(js.indexOf("function nearBottom"), js.indexOf("function toBottom")) + "\nreturn nearBottom;");
+const box = (sh: number, st: number, ch: number) => ({ getElementById: () => ({ scrollHeight: sh, scrollTop: st, clientHeight: ch }) });
+check(nb(box(1000, 700, 250))() === true && nb(box(1000, 300, 250))() === false, "「最新付近」は下から80px以内");
+
+// 4. 予想ボタンの位置
+const aside = html.slice(html.indexOf('<aside id="side">'), html.indexOf("</aside>"));
+check(aside.indexOf('id="logwrap"') < aside.indexOf('id="pbar"') && aside.indexOf('id="newbtn"') < aside.indexOf('id="pbar"'), "予想バーは会話ログの下（ログの上に重ねない）");
+const pbarCss = [...css.matchAll(/#pbar\{([^}]*)\}/g)].map((m) => m[1]).join(";");
+check(!/position:(absolute|fixed)/.test(pbarCss) && /#pbar \.pbtn\{flex:0 0 auto;min-height:44px/.test(css), "予想バーは重ならない普通の並びで、ボタンは指で押しやすい大きさ（右端）");
+
+// 5. 試合終了
+check(/'<div class="result" role="status"><b>'\+esc\(winText\(s\.winner\)\)/.test(js) && /答え合わせは上の「人狼予想の結果」で/.test(js), "試合終了で、結果欄のいちばん上に勝敗、その下に答え合わせ");
+check(/id="win"/.test(header), "試合終了後は上の状況バーにも勝敗が出る");
+
+console.log(`\n全${ok}件OK`);
