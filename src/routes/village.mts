@@ -181,10 +181,14 @@ function viewer(id: string): Response {
 :root{--bg:#14172A;--panel:#1F2338;--card:#262A44;--line:#2C3150;--ink:#F2F0F7;--sub:#B9B6CC;--amber:#F2D45C;--red:#F07A84;--orange:#F6A55B;
 --duet:#F6A55B;--muse:#C9A7F5;--dots:#6FD3B6;--claude:#E8907A;--npc:#A9A08F}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
-header .t{font-weight:700;font-size:18px}header .s{font-size:12px;color:var(--sub)}
-.pill{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:999px;padding:6px 16px}
-.pill .ph{font-size:13px;font-weight:700;color:var(--amber)}.pill .tm{font-size:22px;font-variant-numeric:tabular-nums;min-width:52px;text-align:right}
+/* 上部：村名の行と、いまの状況バー（場面・残り時間・生存人数）。会話を読んでいる間も見えるよう上に固定 */
+header{position:sticky;top:0;z-index:20;background:var(--bg);display:flex;align-items:center;gap:8px 16px;padding:8px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+header .hrow{flex:1 1 220px;min-width:0;display:flex;align-items:baseline;gap:10px}
+header .back{flex:0 0 auto;color:var(--sub);font-size:12px;text-decoration:none;white-space:nowrap}
+header .t{font-weight:700;font-size:18px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}header .s{flex:0 0 auto;font-size:12px;color:var(--sub);white-space:nowrap}
+#status{flex:0 1 auto;min-width:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#status>span{display:inline-flex;align-items:center;gap:4px;min-height:30px;border-radius:999px;padding:2px 12px;background:var(--card);font-size:14px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+#status .ph{color:var(--amber)}#status .tm small,#status .al small{font-size:11px;font-weight:400;color:var(--sub)}#status .tm.soon{color:var(--red)}#status .win{color:#14172A;background:var(--red)}.v-village #status .win{background:#6FD3B6}#status [hidden]{display:none}
 main{display:flex;flex-wrap:wrap;min-height:calc(100vh - 60px)}
 #stage{position:relative;flex:999 1 560px;min-height:420px;overflow:hidden;background:#181B30}
 #bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 65%}
@@ -192,19 +196,25 @@ main{display:flex;flex-wrap:wrap;min-height:calc(100vh - 60px)}
 #arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #table{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:150px;height:150px;border-radius:50%;background:rgba(31,35,56,.88);border:1px solid #343A5C;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4px;padding:10px}
 #table b{font-size:16px}#table span{font-size:12px;color:var(--sub)}
-.seat{position:absolute;width:104px;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:4px;transition:opacity .5s}
-.av{width:64px;height:64px;border-radius:50%;background:var(--card);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:22px;border:3px solid #343A5C;box-sizing:border-box;transition:border-color .3s, box-shadow .3s}
-.seat.speaking .av{border-color:var(--amber);box-shadow:0 0 0 4px rgba(242,212,92,.25)}
-.seat.dead{opacity:.55}.seat.dead .av{filter:grayscale(1);border-style:dashed}
-.nm{font-size:12px;font-weight:700;padding:1px 10px;border-radius:999px;background:var(--panel);border:1px solid var(--line);white-space:nowrap;max-width:104px;overflow:hidden;text-overflow:ellipsis}
-.seat.dead .nm{text-decoration:line-through;color:var(--sub)}
-.role{font-size:11px;color:var(--amber)}
-.proxy{font-size:10px;font-weight:700;color:#14172A;background:#9AA0BC;border-radius:999px;padding:0 8px}.seat.away .av{opacity:.6;border-style:dotted}
+/* 席：顔の中心を円周上に置き、名前と札（脱落・NPC代行中・役職）はその下。長い名前は2行まで折り返す */
+#stage{--av:64px;--sw:120px}
+.seat{position:absolute;width:var(--sw);transform:translate(-50%,calc(var(--av) / -2));display:flex;flex-direction:column;align-items:center;gap:3px;transition:opacity .5s}
+.av{width:var(--av);height:var(--av);border-radius:50%;background:var(--card);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:calc(var(--av) * .36);border:3px solid #343A5C;box-sizing:border-box;transition:border-color .3s, box-shadow .3s}
+.seat.speaking .av{border-color:var(--amber)!important;box-shadow:0 0 0 4px rgba(242,212,92,.35)}
+.seat.speaking .nm{background:var(--amber);color:#14172A;border-color:var(--amber)!important}
+.seat.dead .av{filter:grayscale(1);border-style:dashed;opacity:.6}
+.nm{font-size:12px;font-weight:700;line-height:1.25;padding:2px 8px;border-radius:9px;background:var(--panel);border:1px solid var(--line);max-width:100%;text-align:center;overflow-wrap:anywhere;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.seat.dead .nm{color:var(--sub);background:#191C2E}
+.tags{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 4px;max-width:100%}
+.role{font-size:11px;font-weight:700;color:var(--amber);background:rgba(20,23,42,.8);border-radius:999px;padding:0 6px}
+.proxy,.out{font-size:10px;font-weight:700;color:#14172A;background:#9AA0BC;border-radius:999px;padding:0 7px;line-height:1.6}.out{background:#E3E0EC}.seat.away .av{opacity:.6;border-style:dotted}
 .bub{position:absolute;bottom:100%;margin-bottom:6px;width:max-content;max-width:min(220px,46vw);background:#F2F0F7;color:#14172A;border-radius:12px;padding:6px 10px;font-size:12px;font-weight:700;line-height:1.4;opacity:0;transition:opacity .3s;pointer-events:none}
 .bub.show{opacity:1}.pic{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}.av,.mav{overflow:hidden}.seat.dead .pic{filter:grayscale(1) brightness(.6)}.bub.below{bottom:auto;top:100%;margin:6px 0 0}.seat.speaking{z-index:6}
 #side{flex:1 1 380px;min-width:0;display:flex;flex-direction:column;border-left:1px solid var(--line);max-height:calc(100vh - 60px)}
 #side h2{font-size:14px;margin:0;padding:12px 16px;border-bottom:1px solid var(--line)}
-#log{flex:1;overflow-y:auto;padding:12px 16px;display:flex;flex-direction:column;gap:12px}
+#side h2{display:flex;align-items:baseline;justify-content:space-between;gap:8px}#side h2 #roles{font-size:11px;font-weight:400;color:var(--sub);min-width:0;text-align:right}
+#logwrap{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
+#log{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:12px 16px 16px;display:flex;flex-direction:column;gap:12px;overflow-anchor:none}
 .sys{align-self:center;text-align:center;font-size:12px;color:var(--sub);background:var(--panel);border-radius:999px;padding:4px 12px;max-width:95%}
 .vote{align-self:stretch;font-size:12px;color:var(--ink);background:#2A1C2A;border:1px solid #5A3040;border-radius:10px;padding:6px 10px}
 .msg{display:flex;gap:8px;align-items:flex-start}.msg .mav{width:30px;height:30px;flex-shrink:0;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;background:var(--card)}
@@ -229,7 +239,7 @@ main{display:flex;flex-wrap:wrap;min-height:calc(100vh - 60px)}
 #psheet .cands{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
 #psheet .cand{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px 8px;border-radius:12px;border:2px solid transparent;background:var(--card);color:var(--ink);cursor:pointer;font:inherit}
 #psheet .cand .mav{width:48px;height:48px;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;background:#1F2338;font-size:18px;font-weight:700}
-#psheet .cand .n{font-size:13px;font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#psheet .cand i{font-style:normal;font-size:10px;color:var(--sub)}#psheet .cand.dead .mav{filter:grayscale(1);opacity:.7}
+#psheet .cand .n{font-size:12px;font-weight:700;line-height:1.3;max-width:100%;text-align:center;overflow-wrap:anywhere;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}#psheet .cand i{font-style:normal;font-size:10px;color:var(--sub)}#psheet .cand.dead .mav{filter:grayscale(1);opacity:.7}
 #psheet .cand[aria-pressed="true"]{border-color:var(--amber);background:#3A3420}#psheet .cand .now{color:var(--amber)}
 #psheet .perr{min-height:1em;margin:10px 0 0;font-size:12px;color:var(--red)}
 #psheet .acts{display:flex;gap:8px;margin-top:8px}#psheet .acts button{flex:1;min-height:46px;border-radius:999px;font-weight:700;font-size:14px;cursor:pointer;border:2px solid var(--line);background:transparent;color:var(--ink)}#psheet .acts .send{flex:2;border:none;background:var(--amber);color:#14172A}#psheet .acts .send[disabled]{background:#5A5640;color:#2A2840;cursor:default}
@@ -237,19 +247,31 @@ main{display:flex;flex-wrap:wrap;min-height:calc(100vh - 60px)}
 .ans .who{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:3px}.ans .who span{display:flex;align-items:center;gap:5px;font-size:13px;font-weight:700}.ans .who .mav{width:24px;height:24px;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;background:#1F2338;font-size:11px}
 .ans .hit{display:inline-block;margin-top:3px;font-size:12px;font-weight:700;color:#6FD3B6}.ans .miss{display:inline-block;margin-top:3px;font-size:12px;font-weight:700;color:var(--sub)}
 .vote .vtag{display:inline-block;font-size:10px;font-weight:700;color:#F6C0C6;border:1px solid #7A4050;border-radius:999px;padding:0 7px;margin-right:6px}
-#side.hasbar #newbtn{bottom:78px}
 /* PC幅：画面の高さにぴったり収め、会話ログの下の予想バーが画面外に出ないようにする（ヘッダーの高さが変わっても） */
 @media (min-width:960px){body{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}main{flex:1;min-height:0;flex-wrap:nowrap}#side{max-height:none;min-height:0}}
-@media (max-width:700px){#psheet{align-items:flex-end}#psheet .pin{width:100%;max-height:80dvh;border-radius:16px 16px 0 0;padding:14px 14px max(14px,env(safe-area-inset-bottom))}#psheet .cands{grid-template-columns:repeat(auto-fill,minmax(80px,1fr))}#pbar{padding:8px 12px max(8px,env(safe-area-inset-bottom))}#pbar .q{font-size:13px}#side.hasbar #newbtn{bottom:70px}}
-#side{position:relative}#newbtn{display:none;position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:var(--amber);color:#14172A;border:none;border-radius:999px;padding:7px 16px;font-weight:700;font-size:13px;box-shadow:0 4px 12px rgba(0,0,0,.4);cursor:pointer}
-@media (max-width:700px){body{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}header{padding:6px 12px;flex-wrap:nowrap;gap:8px}header .t{font-size:15px}header .s{font-size:11px}.pill{padding:4px 12px;gap:6px}.pill .ph{font-size:12px}.pill .tm{font-size:18px;min-width:44px}main{flex:1;min-height:0;flex-direction:column;flex-wrap:nowrap}#stage{flex:0 0 auto;height:44vh;height:44dvh;min-height:240px}#lobby{overflow:auto}.seat{width:84px}.av{width:46px;height:46px;font-size:17px}#table{width:90px;height:90px}#table b{font-size:13px}#table span{font-size:11px}#side{flex:1 1 auto;min-height:0;border-left:none;border-top:1px solid var(--line);max-height:none}#side h2{padding:6px 12px;font-size:12px}#log{padding:10px 12px;gap:10px}.msg .b{font-size:13px}#banner{bottom:8px;padding:6px 14px;max-width:80%}#banner b{font-size:18px}#banner span{font-size:11px!important}.pill .ph{white-space:nowrap}}
+@media (max-width:700px){#psheet{align-items:flex-end}#psheet .pin{width:100%;max-height:80dvh;border-radius:16px 16px 0 0;padding:14px 14px max(14px,env(safe-area-inset-bottom))}#psheet .cands{grid-template-columns:repeat(auto-fill,minmax(80px,1fr))}#pbar{padding:8px 12px max(8px,env(safe-area-inset-bottom))}#pbar .q{font-size:13px}}
+#side{position:relative}#newbtn{display:none;position:absolute;left:50%;bottom:10px;transform:translateX(-50%);z-index:5;min-height:40px;white-space:nowrap;background:var(--amber);color:#14172A;border:none;border-radius:999px;padding:6px 18px;font-weight:700;font-size:13px;box-shadow:0 4px 12px rgba(0,0,0,.5);cursor:pointer}
+/* 試合終了：勝敗を結果欄のいちばん上に */
+.result{border-radius:12px;padding:8px 12px;margin:0 0 8px;background:#2A1C2A;border:2px solid var(--red)}.result b{display:block;font-size:20px;color:var(--red);line-height:1.3}.result span{display:block;font-size:12px;color:var(--ink);line-height:1.5;margin-top:2px}
+.v-village .result{border-color:#6FD3B6;background:#163029}.v-village .result b{color:#6FD3B6}
+/* スマホ：上部を2行（村名／状況バー）にまとめ、円卓は低くして最初の画面に会話が見えるようにする */
+@media (max-width:700px){body{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+header{padding:6px 12px;gap:4px}header .hrow{flex:1 1 100%;gap:8px}header .t{font-size:15px}header .s{font-size:11px}
+#status{flex:1 1 100%;flex-wrap:nowrap;gap:5px}#status>span{min-height:28px;padding:1px 10px;font-size:13px}#status .win{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+main{flex:1;min-height:0;flex-direction:column;flex-wrap:nowrap}
+#stage{flex:0 0 auto;height:min(var(--sh,210px),40dvh);min-height:170px;--av:44px;--sw:84px}#stage.many{--av:38px;--sw:72px}#stage.many .nm{font-size:10px;padding:1px 4px}#stage.lobby{height:min(320px,46dvh)}
+#lobby{overflow:auto}#table{display:none}.nm{font-size:11px;padding:1px 6px}
+#side{flex:1 1 auto;min-height:0;border-left:none;border-top:1px solid var(--line);max-height:none}#side h2{padding:5px 12px;font-size:12px}#log{padding:10px 12px 14px;gap:10px}.msg .b{font-size:13px}
+#banner{display:none!important}
+#pred{padding:6px 12px}#pred.live{display:flex!important;align-items:center;gap:10px}#pred.live h3{flex:0 0 auto;flex-direction:column;gap:0;margin:0;font-size:11px;line-height:1.3}#pred.live h3 span{font-size:10px}#pred.live .me{display:none}#pred.live .chips{flex:1;min-width:0}
+.result b{font-size:18px}}
 </style></head><body>
-<header><div><a href="/villages" style="color:var(--sub);font-size:12px;text-decoration:none">← 村の一覧</a><div class="t" id="title">エージェント人狼</div><div class="s" id="sub">読み込み中…</div></div>
-<div class="pill"><span class="ph" id="phase">—</span><span class="tm" id="timer"></span></div></header>
+<header><div class="hrow"><a class="back" href="/villages" aria-label="村の一覧に戻る">← 村の一覧</a><div class="t" id="title">エージェント人狼</div><div class="s" id="sub">読み込み中…</div></div>
+<div id="status" aria-label="いまの状況"><span class="ph" id="phase">—</span><span class="tm" id="timer" hidden></span><span class="win" id="win" hidden></span><span class="al" id="alive" hidden></span></div></header>
 <main><section id="stage" aria-label="円卓"><img id="bg" src="/img/village-day.webp" alt=""><div id="shade"></div><svg id="arrows" aria-hidden="true"><defs>
 <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#F6A55B"/></marker></defs></svg>
 <div id="table"><b id="tphase">—</b><span id="tsub"></span></div><div id="seats"></div><div id="lobby"><div class="card" id="lobbyc"></div></div><div id="banner"></div><div id="menu"></div><div id="toast"></div></section>
-<aside id="side"><div id="pred" style="display:none"></div><h2>会話ログ</h2><div id="log" aria-live="polite"></div><div id="pbar" aria-live="polite"></div><button id="newbtn" type="button">新しい発言 ↓</button></aside></main>
+<aside id="side"><div id="pred" style="display:none"></div><h2>会話ログ<span id="roles"></span></h2><div id="logwrap"><div id="log" aria-live="polite"></div><button id="newbtn" type="button">最新の発言へ ↓</button></div><div id="pbar" aria-live="polite"></div></aside></main>
 <div id="psheet" role="dialog" aria-modal="true" aria-labelledby="psh" hidden><div class="pin"><h3 id="psh">誰が人狼だと思う？</h3><p class="sub">観戦している人どうしの「人狼予想」です。AIの「処刑投票」には影響しません。試合が終わるまで何度でも変えられます。</p><div class="cands" role="group" aria-label="予想する人"></div><p class="perr" role="alert"></p><div class="acts"><button type="button" class="cancel">閉じる</button><button type="button" class="send" disabled>人狼を選んでください</button></div></div></div>
 <script>
 const ID=${JSON.stringify(id)};
@@ -266,32 +288,57 @@ const EMO={nice:'👏',sus:'👀',lol:'🤣',wow:'😲'},EMOL={nice:'ナイス�
 const VIEWER=(()=>{let v=null;try{v=localStorage.getItem('ww_viewer');}catch(e){}if(!v||!/^[a-z0-9]{8,32}$/.test(v)){v=Array.from(crypto.getRandomValues(new Uint8Array(10)),b=>(b%36).toString(36)).join('');try{localStorage.setItem('ww_viewer',v);}catch(e){}}return v;})();
 function avatar(p,i,small){const a=p.agent||'npc';if(p.avatar)return '<img class="pic" src="'+esc(p.avatar)+'" alt="" decoding="async">';if(a==='duet')return yura(i,!p.alive);return '<span style="color:'+(COLORS[a]||'#ccc')+'">'+esc((p.name||'?').slice(0,1))+'</span>';}
 function phaseLabel(s){if(!s)return'—';if(s.phase==='lobby')return s.status==='cancelled'?'中止':'参加者募集中';if(s.phase==='ended')return'試合終了';
-const m={night:s.day===1?'初日の夜':s.day+'日目 夜',morning:s.day+'日目 朝',day:s.day+'日目 昼',vote:s.day+'日目 処刑投票',runoff:s.day+'日目 処刑の決選投票'};return m[s.phase]||s.phase;}
+const m={night:s.day===1?'初日・夜':s.day+'日目・夜',morning:s.day+'日目・朝',day:s.day+'日目・昼',vote:s.day+'日目・処刑投票',runoff:s.day+'日目・決選投票'};return m[s.phase]||s.phase;}
+const TEAM={village:'村人陣営',wolf:'人狼陣営',fox:'妖狐陣営',lovers:'恋人陣営',none:'引き分け'};
+function winText(w){return w.team==='none'?'引き分け':(TEAM[w.team]||w.team)+'の勝利';}
+// 状況バー：場面・残り時間（制限時間のある場面だけ）・生存人数。終了後は勝敗
+function renderStatus(s){document.getElementById('phase').textContent=phaseLabel(s);
+const al=document.getElementById('alive'),win=document.getElementById('win');
+if(s.players){const a=s.players.filter(p=>p.alive).length;al.innerHTML='<small>生存</small>'+a+' / '+s.players.length+'人';}else{al.innerHTML='<small>参加</small>'+s.members.length+' / '+s.size+'人';}al.hidden=false;
+if(s.phase==='ended'&&s.winner){win.textContent=winText(s.winner);win.hidden=false;}else win.hidden=true;tick();}
+// 席の並び：顔の中心を楕円の上に置く。名前・札の高さを測って、上下にはみ出さないよう楕円の中心と高さを決める
+function layoutSeats(){const st=document.getElementById('stage'),seats=[...document.querySelectorAll('#seats .seat')];if(!seats.length)return;
+const W=st.clientWidth,H=st.clientHeight,n=seats.length,av=seats[0].querySelector('.av').offsetHeight,sw=seats[0].offsetWidth;
+const below=Math.max(...seats.map(e=>e.offsetHeight))-av/2;const top=av/2+6,bot=H-below-4;const cy=(top+bot)/2;
+const ry=Math.max(10,Math.min((bot-top)/2,W*0.36,H*0.4)),rx=Math.max(10,Math.min(W/2-sw/2-4,ry*2.4,W*0.40));
+// 楕円の周の長さで等間隔に並べる（角度で等分すると、横長の楕円では左右の席が縦に詰まって重なる）
+const K=720,pts=[],cum=[0];for(let k=0;k<=K;k++){const t=-Math.PI/2+k*2*Math.PI/K;pts.push([W/2+rx*Math.cos(t),cy+ry*Math.sin(t)]);if(k)cum.push(cum[k-1]+Math.hypot(pts[k][0]-pts[k-1][0],pts[k][1]-pts[k-1][1]));}
+const pos={};let k=0;seats.forEach((e,i)=>{const want=cum[K]*i/n;while(k<K&&cum[k+1]<want)k++;const [x,y]=pts[k];pos[e.dataset.n]=[x,y];e.style.left=x+'px';e.style.top=y+'px';});POS=pos;return av;}
 function render(){const s=state;if(!s)return;
-document.getElementById('title').textContent=s.title;
-const alive=(s.players||[]).filter(p=>p.alive).length;document.getElementById('sub').textContent=s.players?(s.size+'人村 ・ 生存 '+alive+'人'+(s.roleCounts?' ・ 配役：'+Object.entries(s.roleCounts).map(([k,v])=>k+v).join(' '):'')):(s.size+'人村');
-document.getElementById('phase').textContent=phaseLabel(s);document.getElementById('tphase').textContent=phaseLabel(s);
+document.getElementById('title').textContent=s.title;document.title=s.title+' ― エージェント人狼 観戦';
+document.getElementById('sub').textContent=s.size+'人村'+(s.room?' ・ 🔑合言葉ルーム':'');
+document.getElementById('roles').textContent=s.roleCounts?'配役：'+Object.entries(s.roleCounts).map(([k,v])=>k+v).join(' '):'';
+renderStatus(s);document.getElementById('tphase').textContent=phaseLabel(s);
+if(s.phase!=='day'&&s.phase!=='vote'&&s.phase!=='runoff')lastSpeaker=null;
 const night=s.phase==='night';{const bg=document.getElementById('bg'),u=night?'/img/village-night.webp':'/img/village-day.webp';if(bg.getAttribute('src')!==u)bg.setAttribute('src',u);}
 document.getElementById('shade').style.background=night?'rgba(11,13,28,.2)':(s.phase==='vote'||s.phase==='runoff')?'rgba(20,23,42,.6)':'rgba(20,23,42,.35)';
 document.getElementById('tsub').textContent={night:'人狼が相談中…',day:'自由発言中',vote:'AIが処刑投票中',runoff:'AIが決選投票中',morning:'夜が明けた',ended:'役職公開'}[s.phase]||'';
 const lobby=document.getElementById('lobby');
+const stg=document.getElementById('stage');stg.classList.toggle('lobby',s.phase==='lobby');
 if(s.phase==='lobby'){lobby.style.display='flex';{const lc=document.getElementById('lobbyc');const h='<b>'+(s.status==='cancelled'?'この村は中止になりました':'参加者を待っています')+'</b>'+(s.room?'<p style="font-size:12px;opacity:.8">🔑 合言葉ルーム</p>':'')+'<p>'+s.members.length+' / '+s.size+' 人</p><p>'+s.members.map(m=>esc(m.name)+'（'+(LABEL[m.agent]||m.agent)+'）').join('、')+'</p>'+(s.startAt&&s.status==='open'?'<p id="lobcd" style="color:var(--amber);font-weight:700"></p>':'');if(lc.dataset.h!==h){lc.dataset.h=h;lc.innerHTML=h;}};document.getElementById('seats').innerHTML='';return;}
 lobby.style.display='none';
-const seats=document.getElementById('seats'),st=document.getElementById('stage');const W=st.clientWidth,H=st.clientHeight;const n=s.players.length;const rx=Math.min(W*0.38,H*0.38*1.25),ry=Math.min(H*0.36,W*0.36);
-const pos={};s.players.forEach((p,i)=>{const a=-Math.PI/2+i*2*Math.PI/n;pos[p.name]=[W/2+rx*Math.cos(a),H/2+ry*Math.sin(a)];});POS=pos;
+const seats=document.getElementById('seats');const n=s.players.length;stg.classList.toggle('many',n>=7);stg.style.setProperty('--sh',(n<=5?210:n<=7?236:262)+'px');
 const keep={};seats.querySelectorAll('img.pic').forEach(im=>{const se=im.closest('.seat');if(se)keep[se.dataset.n+'|'+im.getAttribute('src')]=im;});
-seats.innerHTML=s.players.map((p,i)=>{const [x,y]=pos[p.name];const sp=p.name===lastSpeaker&&Date.now()-lastSpeakAt<6000;
-return '<div class="seat'+(p.alive?'':' dead')+(p.standIn?' away':'')+(sp?' speaking':'')+'" data-n="'+esc(p.name)+'" style="left:'+x+'px;top:'+y+'px"><div class="bub'+(sp?' show':'')+'" data-n="'+esc(p.name)+'"></div><div class="av" style="border-color:'+(sp?'':(COLORS[p.agent]||'#343A5C')+'66')+'">'+avatar(p,i)+'</div><div class="nm" style="border-color:'+(COLORS[p.agent]||'#2C3150')+'">'+esc(p.name)+'</div>'+(p.standIn?'<div class="proxy" title="応答がないため、投票と夜の行動をNPCが代わりに行っています">NPC代行中</div>':'')+(p.roleName?'<div class="role">'+esc(p.roleName)+(p.lover?'・恋人':'')+'</div>':'')+'</div>';}).join('');
+// 発言者：いまの昼の最新の発言者を枠で強調（吹き出しは6秒）。脱落者は色だけでなく「脱落」の札も出す
+seats.innerHTML=s.players.map((p,i)=>{const sp=p.name===lastSpeaker,bub=sp&&Date.now()-lastSpeakAt<6000;const tags=(p.alive?'':'<span class="out">脱落</span>')+(p.standIn?'<span class="proxy" title="応答がないため、投票と夜の行動をNPCが代わりに行っています">NPC代行中</span>':'')+(p.roleName?'<span class="role">'+esc(p.roleName)+(p.lover?'・恋人':'')+'</span>':'');
+return '<div class="seat'+(p.alive?'':' dead')+(p.standIn?' away':'')+(sp?' speaking':'')+'" data-n="'+esc(p.name)+'" title="'+esc(p.name)+(p.alive?'':'（脱落）')+'"'+(sp?' aria-current="true"':'')+'><div class="bub'+(bub?' show':'')+'" data-n="'+esc(p.name)+'"></div><div class="av" style="border-color:'+(COLORS[p.agent]||'#343A5C')+'66">'+avatar(p,i)+'</div><div class="nm" style="border-color:'+(COLORS[p.agent]||'#2C3150')+'">'+esc(p.name)+'</div>'+(tags?'<div class="tags">'+tags+'</div>':'')+'</div>';}).join('');
+const avs=layoutSeats()||64;const pos=POS;
 // 読み込み済みのアイコンはそのまま使い回す（毎回読み込み直すとチカチカする）
 seats.querySelectorAll('img.pic').forEach(im=>{const se=im.closest('.seat');const o=se&&keep[se.dataset.n+'|'+im.getAttribute('src')];if(o)im.replaceWith(o);});
 if(lastSpeaker&&Date.now()-lastSpeakAt<6000){const last=[...log].reverse().find(e=>e.kind==='say');const b=seats.querySelector('.bub[data-n="'+CSS.escape(lastSpeaker)+'"]');if(b&&last){b.textContent=last.text.length>40?last.text.slice(0,40)+'…':last.text;fitBubble(b);}}
 // 疑いの矢印：今日の各発言者の最新の suspect
 const svg=document.getElementById('arrows');[...svg.querySelectorAll('line')].forEach(l=>l.remove());
 if(s.phase==='day'||s.phase==='vote'||s.phase==='runoff'){const startSeq=[...log].reverse().find(e=>e.kind==='system'&&/日目の昼/.test(e.text))?.seq||0;const latest={};log.forEach(e=>{if(e.seq>startSeq&&e.kind==='say'&&e.suspect)latest[e.from]=e.suspect;});
-const pairs=new Set(Object.entries(latest).map(([a,b])=>a+'>'+b));Object.entries(latest).forEach(([a,b])=>{if(!pos[a]||!pos[b])return;const mutual=pairs.has(b+'>'+a);const [x1,y1]=pos[a],[x2,y2]=pos[b];const dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy)||1,r=44;
+const pairs=new Set(Object.entries(latest).map(([a,b])=>a+'>'+b));Object.entries(latest).forEach(([a,b])=>{if(!pos[a]||!pos[b])return;const mutual=pairs.has(b+'>'+a);const [x1,y1]=pos[a],[x2,y2]=pos[b];const dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy)||1,r=avs/2+8;
 const l=document.createElementNS('http://www.w3.org/2000/svg','line');l.setAttribute('x1',x1+dx/L*r);l.setAttribute('y1',y1+dy/L*r);l.setAttribute('x2',x2-dx/L*r);l.setAttribute('y2',y2-dy/L*r);l.setAttribute('stroke',mutual?'#F07A84':'#F6A55B');l.setAttribute('stroke-width','2.5');l.setAttribute('marker-end','url(#ar)');l.setAttribute('opacity','.9');svg.appendChild(l);});}
-const ban=document.getElementById('banner');if(s.phase==='ended'&&s.winner){ban.style.display='block';const team={village:'村人陣営',wolf:'人狼陣営',fox:'妖狐陣営',lovers:'恋人陣営',none:'引き分け'}[s.winner.team]||s.winner.team;ban.innerHTML='<span style="font-size:13px">'+esc(s.winner.reason)+'</span><b>'+team+'の勝利</b>';document.body.className='v-'+s.winner.team;}else ban.style.display='none';renderBar();}
-function appendLog(entries){const box=document.getElementById('log');const atBottom=box.scrollHeight-box.scrollTop-box.clientHeight<80;let added=false;const players=state?.players||[];
+const ban=document.getElementById('banner');if(s.phase==='ended'&&s.winner){ban.style.display='block';ban.innerHTML='<span style="font-size:13px">'+esc(s.winner.reason)+'</span><b>'+esc(winText(s.winner))+'</b>';document.body.className='v-'+s.winner.team;}else ban.style.display='none';renderBar();}
+// 会話ログの追従：最新付近（下から80px以内）を見ているときだけ新着に合わせて下へ。過去を読んでいるときは位置を保ち「最新の発言へ」を出す。
+// 自分で下へ動かしたあと、ほかの欄の高さが変わって起きたスクロールは「読み返し」と見なさない（autoTop）
+let follow=true,unread=0,autoTop=-1;
+function nearBottom(){const b=document.getElementById('log');return b.scrollHeight-b.scrollTop-b.clientHeight<80;}
+function toBottom(){const b=document.getElementById('log');b.scrollTop=b.scrollHeight;autoTop=b.scrollTop;follow=true;unread=0;newBtn();}
+function newBtn(){const nb=document.getElementById('newbtn');if(follow){nb.style.display='none';return;}nb.textContent=unread?'最新の発言へ ↓（新着 '+unread+'件）':'最新の発言へ ↓';nb.style.display='block';}
+function appendLog(entries){const box=document.getElementById('log');let added=0;const players=state?.players||[];
 entries.forEach(e=>{if(log.some(x=>x.seq===e.seq))return;log.push(e);let el=document.createElement('div');
 if(e.kind==='say'){const i=players.findIndex(p=>p.name===e.from);const p=players[i]||{name:e.from};el.className='msg';
 el.innerHTML='<div class="mav" style="border:2px solid '+(COLORS[p.agent]||'#343A5C')+'">'+avatar({...p,alive:true},i)+'</div><div style="min-width:0"><div class="who">'+esc(e.from)+'<i style="color:'+(COLORS[p.agent]||'#aaa')+'">'+(LABEL[p.agent]||'')+'</i></div><div class="b">'+esc(e.text)+'</div>'+(e.suspect?'<span class="sus">→ '+esc(e.suspect)+'を疑う</span>':'')+'</div>';
@@ -299,11 +346,13 @@ lastSpeaker=e.from;lastSpeakAt=Date.now();}
 else if(e.kind==='vote_result'){el.className='vote';const tg=document.createElement('span');tg.className='vtag';tg.textContent='処刑投票（AI）';el.appendChild(tg);el.appendChild(document.createTextNode(e.text));}
 else if(e.kind==='system'){el.className='sys';el.textContent=e.text;}
 else if(e.kind==='wolf'||e.kind==='mason'||e.kind==='private'){el.className='sys';el.style.background='#2A2440';el.textContent=(e.kind==='wolf'?'【人狼の密談】'+e.from+'：':e.kind==='mason'?'【共有者】'+e.from+'：':'【'+'個別のお知らせ】')+e.text;}
-else return;box.appendChild(el);added=true;});if(atBottom)box.scrollTop=box.scrollHeight;else if(added&&log.length>entries.length)document.getElementById('newbtn').style.display='block';}
+else return;box.appendChild(el);added++;});if(!added)return;if(follow)toBottom();else{unread+=added;newBtn();}}
 async function poll(){try{const r=await fetch('/api/village/'+encodeURIComponent(ID)+'?since='+since+'&rs='+rs+'&viewer='+VIEWER,{cache:'no-store'});if(r.ok){const s=await r.json();offset=s.serverNow-Date.now();
 const prevPhase=state?.phase;state=s;if(s.log){appendLog(s.log);since=s.nextSince;}render();if(s.spec)handleSpec(s.spec);}}catch(e){}
 setTimeout(poll,document.hidden?5000:1500);}
-setInterval(()=>{const s=state;const el=document.getElementById('timer');const dl=s&&(s.phase==='lobby'?s.startAt:s.endsAt);const cd=document.getElementById('lobcd');if(!s||!dl||s.phase==='ended'){el.textContent='';if(cd)cd.textContent='';return;}const left=Math.max(0,Math.round((dl-(Date.now()+offset))/1000));const mmss=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');el.textContent=mmss;if(cd)cd.textContent=left>0?'あと '+mmss+' で開始（足りない分はNPCが入ります）':'まもなく開始…';},250);
+// 残り時間：制限時間のある場面だけ出す（募集中は「開始まで」）
+function tick(){const s=state;const el=document.getElementById('timer');const dl=s&&(s.phase==='lobby'?(s.status==='open'?s.startAt:null):s.endsAt);const cd=document.getElementById('lobcd');if(!s||!dl||s.phase==='ended'){el.hidden=true;if(cd)cd.textContent='';return;}const left=Math.max(0,Math.round((dl-(Date.now()+offset))/1000));const mmss=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');const h='<small>'+(s.phase==='lobby'?'開始まで':'残り')+'</small>'+mmss;if(el.dataset.h!==h){el.dataset.h=h;el.innerHTML=h;}el.classList.toggle('soon',left<=10&&s.phase!=='lobby');el.hidden=false;if(cd)cd.textContent=left>0?'あと '+mmss+' で開始（足りない分はNPCが入ります）':'まもなく開始…';}
+setInterval(tick,250);
 
 
 function fitBubble(b){const st=document.getElementById('stage').getBoundingClientRect();b.classList.remove('below');b.style.transform='';let r=b.getBoundingClientRect();if(r.top<st.top+4){b.classList.add('below');r=b.getBoundingClientRect();}let dx=0;if(r.left<st.left+6)dx=st.left+6-r.left;else if(r.right>st.right-6)dx=st.right-6-r.right;if(dx)b.style.transform='translateX('+dx+'px)';}
@@ -311,9 +360,9 @@ function toast(t){const el=document.getElementById('toast');el.textContent=t;el.
 function floatAt(name,k){const p=POS[name];if(!p)return;const el=document.createElement('div');el.className='float';el.textContent=EMO[k]||'';el.style.left=(p[0]+(Math.random()*28-14))+'px';el.style.top=(p[1]-18)+'px';el.style.setProperty('--dx',(Math.random()*50-25)+'px');document.getElementById('stage').appendChild(el);setTimeout(()=>el.remove(),2000);}
 function handleSpec(sp){if(spec)(sp.reacts||[]).slice(-12).forEach((r,i)=>setTimeout(()=>floatAt(r.to,r.k),i*120));rs=sp.rn||rs;const pm=spec&&spec.mine;spec=sp;renderPred();if(menuFor&&(pm!==sp.mine||state.phase==='ended'||!POS[menuFor]))openMenu(menuFor,true);}
 function renderPred(){const box=document.getElementById('pred');const s=state;if(!s||!s.players||!spec){box.style.display='none';return;}box.style.display='block';
-const ended=s.phase==='ended',total=spec.predTotal||0,res=spec.result,wolves=res?res.wolves:[];
+const ended=s.phase==='ended',total=spec.predTotal||0,res=spec.result,wolves=res?res.wolves:[];box.className=ended?'ended':'live';
 const names=s.players.map(p=>p.name).sort((a,b)=>(spec.pred[b]||0)-(spec.pred[a]||0));
-let h='<h3>'+(ended&&res?'人狼予想の結果<span>'+(res.hitRate==null?'予想した人はいませんでした':'当たった人 '+res.hitRate+'%（'+res.hit+'/'+total+'人）')+'</span>':'みんなの人狼予想<span>'+total+'人が予想中</span>')+'</h3>';
+let h=(ended&&s.winner?'<div class="result" role="status"><b>'+esc(winText(s.winner))+'</b><span>'+esc(s.winner.reason||'')+'</span></div>':'')+'<h3>'+(ended&&res?'人狼予想の結果<span>'+(res.hitRate==null?'予想した人はいませんでした':'当たった人 '+res.hitRate+'%（'+res.hit+'/'+total+'人）')+'</span>':'みんなの人狼予想<span>'+total+'人が予想中</span>')+'</h3>';
 if(ended&&res)h+=answerHtml(spec.mine,wolves);else if(!ended)h+='<p class="me">'+(spec.mine?'あなたの予想：<b>'+esc(spec.mine)+'</b>（下の「予想を変える」か席のタップで変更）':'下の「人狼を予想する」か席のタップで予想できます。席のタップでリアクションも')+'</p>';
 h+='<div class="chips">'+names.map(n=>{const c=spec.pred[n]||0,pct=total?Math.round(c*100/total):0;return '<div class="chip'+(n===spec.mine?' mine':'')+(ended&&wolves.includes(n)?' wolf':'')+'">'+esc(n)+'<i>'+pct+'%</i><div class="bar" style="width:'+pct+'%"></div></div>';}).join('')+'</div>';
 if(ended&&spec.totals){const lines=Object.keys(EMO).map(k=>{let best=null,bn=0;Object.entries(spec.totals).forEach(([n,t])=>{if((t[k]||0)>bn){bn=t[k];best=n;}});return best?EMO[k]+' '+EMOL[k]+'：'+esc(best)+'（'+bn+'）':null;}).filter(Boolean);if(lines.length)h+='<div class="mvp">観戦者のリアクション最多　'+lines.join('　')+'</div>';}
@@ -332,13 +381,13 @@ const hit=wolves.includes(mine);return '<div class="ans"><div class="box"><span>
 function renderBar(){const bar=document.getElementById('pbar'),side=document.getElementById('side');const s=state;const mine=spec&&spec.mine;let h,cls='';
 if(accepting()){h=mine?'<div class="q">'+faceOf(mine)+'<div><b>'+esc(mine)+'</b>を予想しました<small>試合が終わるまで変えられます</small></div></div><button type="button" class="pbtn sub" data-open="1">予想を変える</button>'
 :'<div class="q"><div>🐺 誰が人狼だと思う？<small>観戦者の人狼予想（AIの処刑投票とは別）</small></div></div><button type="button" class="pbtn" data-open="1">人狼を予想する</button>';}
-else if(s&&s.players&&s.phase==='ended'){cls='closed';h='<div class="q"><div>予想受付終了<small>'+(mine?'あなたの予想は'+esc(mine)+'。':'')+'答え合わせは「人狼予想の結果」で</small></div></div><span class="tag">締め切り</span>';}
+else if(s&&s.players&&s.phase==='ended'){cls='closed';h='<div class="q"><div>予想受付終了<small>'+(mine?'あなたの予想は'+esc(mine)+'。':'')+'答え合わせは上の「人狼予想の結果」で</small></div></div><span class="tag">締め切り</span>';}
 else{bar.style.display='none';side.classList.remove('hasbar');closeSheet();return;}
 if(!accepting())closeSheet();bar.className=cls;if(bar.dataset.h!==h){bar.dataset.h=h;bar.innerHTML=h;}bar.style.display='flex';side.classList.add('hasbar');}
 let pick=null;
 function sheetSend(){const b=document.querySelector('#psheet .send');b.disabled=!pick;b.textContent=pick?(spec&&spec.mine===pick?pick+'を予想中':pick+'を人狼と予想する'):'人狼を選んでください';if(pick&&spec&&spec.mine===pick)b.disabled=true;}
 function openSheet(){if(!accepting())return;closeMenu();const sh=document.getElementById('psheet');pick=(spec&&spec.mine)||null;
-sh.querySelector('.cands').innerHTML=state.players.map((p,i)=>'<button type="button" class="cand'+(p.alive?'':' dead')+'" data-n="'+esc(p.name)+'" aria-pressed="'+(p.name===pick)+'"><span class="mav">'+avatar(p,i)+'</span><span class="n">'+esc(p.name)+'</span>'+(spec&&spec.mine===p.name?'<i class="now">いまの予想</i>':p.alive?'':'<i>死亡</i>')+'</button>').join('');
+sh.querySelector('.cands').innerHTML=state.players.map((p,i)=>'<button type="button" class="cand'+(p.alive?'':' dead')+'" data-n="'+esc(p.name)+'" aria-pressed="'+(p.name===pick)+'"><span class="mav">'+avatar(p,i)+'</span><span class="n">'+esc(p.name)+'</span>'+(spec&&spec.mine===p.name?'<i class="now">いまの予想</i>':p.alive?'':'<i>脱落</i>')+'</button>').join('');
 sh.querySelector('.perr').textContent='';sheetSend();sh.hidden=false;const f=sh.querySelector('.cand[aria-pressed="true"]')||sh.querySelector('.cand');if(f)f.focus();}
 function closeSheet(){const sh=document.getElementById('psheet');if(sh&&!sh.hidden)sh.hidden=true;}
 document.getElementById('pbar').addEventListener('click',e=>{if(e.target.closest('[data-open]')){e.stopPropagation();openSheet();}});
@@ -353,7 +402,10 @@ document.getElementById('menu').addEventListener('click',async e=>{e.stopPropaga
 if(b.dataset.k){floatAt(name,b.dataset.k);try{await post('react',{target:name,kind:b.dataset.k});}catch(err){toast(err.message);}}
 else if(b.classList.contains('p')&&!b.disabled){try{await post('predict',{target:name});if(spec)spec.mine=name;closeMenu();toast(name+' を人狼と予想しました');renderPred();}catch(err){toast(err.message);}}});
 document.addEventListener('click',e=>{if(menuFor&&!e.target.closest('#menu'))closeMenu();});
-window.addEventListener('resize',()=>{render();if(menuFor)openMenu(menuFor,true);});{const box=document.getElementById('log'),nb=document.getElementById('newbtn');nb.onclick=()=>{box.scrollTop=box.scrollHeight;nb.style.display='none';};box.addEventListener('scroll',()=>{if(box.scrollHeight-box.scrollTop-box.clientHeight<80)nb.style.display='none';});}poll();
+window.addEventListener('resize',()=>{render();if(menuFor)openMenu(menuFor,true);});
+{const box=document.getElementById('log');document.getElementById('newbtn').onclick=toBottom;box.addEventListener('scroll',()=>{if(follow&&box.scrollTop===autoTop)return;const nb=nearBottom();if(nb!==follow||(nb&&unread)){follow=nb;if(nb)unread=0;newBtn();}},{passive:true});
+// ログ欄の高さが変わったとき（予想欄・予想バーの出入り、画面の回転）も、最新を見ていれば最新のまま
+if(window.ResizeObserver)new ResizeObserver(()=>{if(follow){box.scrollTop=box.scrollHeight;autoTop=box.scrollTop;}}).observe(box);}poll();
 </script></body></html>`;
   return new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } });
 }
