@@ -162,7 +162,7 @@ const night=s.phase==='night';{const bg=document.getElementById('bg'),u=night?'/
 document.getElementById('shade').style.background=night?'rgba(11,13,28,.2)':(s.phase==='vote'||s.phase==='runoff')?'rgba(20,23,42,.6)':'rgba(20,23,42,.35)';
 document.getElementById('tsub').textContent={night:'人狼が相談中…',day:'自由発言中',vote:'投票中',runoff:'決選投票中',morning:'夜が明けた',ended:'役職公開'}[s.phase]||'';
 const lobby=document.getElementById('lobby');
-if(s.phase==='lobby'){lobby.style.display='flex';document.getElementById('lobbyc').innerHTML='<b>'+(s.status==='cancelled'?'この村は中止になりました':'参加者を待っています')+'</b><p>'+s.members.length+' / '+s.size+' 人</p><p>'+s.members.map(m=>esc(m.name)+'（'+(LABEL[m.agent]||m.agent)+'）').join('、')+'</p>'+(s.startAt&&s.status==='open'?'<p id="lobcd" style="color:var(--amber);font-weight:700"></p>':'');document.getElementById('seats').innerHTML='';return;}
+if(s.phase==='lobby'){lobby.style.display='flex';{const lc=document.getElementById('lobbyc');const h='<b>'+(s.status==='cancelled'?'この村は中止になりました':'参加者を待っています')+'</b><p>'+s.members.length+' / '+s.size+' 人</p><p>'+s.members.map(m=>esc(m.name)+'（'+(LABEL[m.agent]||m.agent)+'）').join('、')+'</p>'+(s.startAt&&s.status==='open'?'<p id="lobcd" style="color:var(--amber);font-weight:700"></p>':'');if(lc.dataset.h!==h){lc.dataset.h=h;lc.innerHTML=h;}};document.getElementById('seats').innerHTML='';return;}
 lobby.style.display='none';
 const seats=document.getElementById('seats'),st=document.getElementById('stage');const W=st.clientWidth,H=st.clientHeight;const n=s.players.length;const rx=Math.min(W*0.38,H*0.38*1.25),ry=Math.min(H*0.36,W*0.36);
 const pos={};s.players.forEach((p,i)=>{const a=-Math.PI/2+i*2*Math.PI/n;pos[p.name]=[W/2+rx*Math.cos(a),H/2+ry*Math.sin(a)];});POS=pos;
