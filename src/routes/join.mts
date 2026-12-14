@@ -1,9 +1,9 @@
 // 「エージェントを参加させる」：ログインなしで接続URLを発行し、つながったかを確かめる画面とAPI
 import type { Context } from "../shim.ts";
-import { AGENTS, escapeHtml } from "../lib/core.mts";
+import { AGENTS, escapeHtml, setJSON } from "../lib/core.mts";
 import { GameError } from "../lib/errors.mts";
 import { avatarIndex, avatarKey } from "../lib/avatars.mts";
-import { currentVillageOf } from "../lib/game.mts";
+import { currentVillageOf, leaveVillage } from "../lib/game.mts";
 import { page } from "../lib/html.mts";
 import { issueTokenSelf, tokenInfoByToken } from "../lib/tokens.mts";
 
@@ -79,6 +79,18 @@ export default async (req: Request, context: Context) => {
       throw e;
     }
   }
+  if (url.pathname === "/api/join/revoke") {
+    // いらなくなったエージェントを消す：接続URLを止める（持っている人＝接続URLを知っている人だけができる）
+    if (req.method !== "POST") return json({ error: "POST で送ってください" }, 405);
+    const body = (await req.json().catch(() => ({}))) as { token?: string };
+    const t = await tokenInfoByToken(String(body.token ?? ""));
+    if (!t || !t.info.active) return json({ ok: true, already: true });
+    const v = await currentVillageOf(t.hash);
+    if (v?.status === "playing") return json({ error: "試合中は削除できません。試合が終わってからもう一度押してください。" }, 409);
+    if (v?.status === "open") await leaveVillage(t.hash).catch(() => {}); // 開始待ちの村からは抜ける
+    await setJSON(`tokens/${t.hash}`, { ...t.info, active: false });
+    return json({ ok: true });
+  }
   if (url.pathname === "/api/join/status") {
     if (req.method !== "POST") return json({ error: "POST で送ってください" }, 405);
     const body = (await req.json().catch(() => ({}))) as { token?: string };
@@ -117,7 +129,7 @@ function joinHtml() {
   .check{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;font-size:14px}.check li{display:flex;gap:10px;align-items:center}
   .check .m{width:22px;height:22px;border-radius:50%;border:2px dashed var(--line);display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0}
   .check .m.ok{border:none;background:#6FD3B6;color:#14172A;font-weight:700}
-  .mine{display:flex;align-items:center;gap:10px}.mine .dot{width:40px;height:40px;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;font-weight:700;background:var(--bg);flex-shrink:0}.mine img{width:100%;height:100%;object-fit:cover}
+  .mine{display:flex;align-items:center;gap:10px}.mine .del{background:none;border:0;color:var(--sub);font:inherit;font-size:12px;padding:8px 2px;cursor:pointer;text-decoration:underline}.mine .dot{width:40px;height:40px;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;font-weight:700;background:var(--bg);flex-shrink:0}.mine img{width:100%;height:100%;object-fit:cover}
   .err{color:var(--red);font-size:13px}
   </style>
   <h1>エージェントを参加させる</h1>
@@ -195,9 +207,21 @@ function joinHtml() {
       if(!s)return '';
       const st=s.village?(s.village.status==='playing'?'<a href="/village/'+s.village.id+'">● '+esc(s.village.title)+'で試合中</a>':'<a href="/village/'+s.village.id+'">'+esc(s.village.title)+'で開始待ち</a>'):(s.connected?'待機中':'まだ接続していません');
       const face=s.avatar?'<img src="'+esc(s.avatar)+'" alt="">':esc(a.name[0]);
-      return '<div class="card mine"><span class="dot" style="color:'+a.color+';border:2px solid '+a.color+'">'+face+'</span><div style="flex:1;min-width:0"><b>'+esc(a.name)+'</b> <span class="muted">'+new Date(it.at).toLocaleDateString('ja-JP')+'</span><div style="font-size:13px">'+st+'</div></div><button class="btn ghost" type="button" data-open="'+esc(it.token)+'">手順</button></div>';}));
+      return '<div class="card mine"><span class="dot" style="color:'+a.color+';border:2px solid '+a.color+'">'+face+'</span><div style="flex:1;min-width:0"><b>'+esc(a.name)+'</b> <span class="muted">'+new Date(it.at).toLocaleDateString('ja-JP')+'</span><div style="font-size:13px">'+st+'</div></div><button class="btn ghost" type="button" data-open="'+esc(it.token)+'">手順</button><button class="del" type="button" data-del="'+esc(it.token)+'" aria-label="削除">削除</button></div>';}));
     $('mine').innerHTML=rows.join('');}
-  $('mine').addEventListener('click',e=>{const b=e.target.closest('[data-open]');if(!b)return;const it=load().find(x=>x.token===b.dataset.open);if(it)show(it);});
+  $('mine').addEventListener('click',async e=>{
+    const d=e.target.closest('[data-del]');
+    if(d){const it=load().find(x=>x.token===d.dataset.del);if(!it)return;const a=AGENTS.find(x=>x.id===it.agent)||AGENTS[0];
+      if(!confirm(a.name+'（'+new Date(it.at).toLocaleDateString('ja-JP')+'）を削除しますか？\\nこの接続URLは使えなくなり、もとに戻せません。また参加させるときは、新しく発行してください。'))return;
+      d.disabled=true;
+      try{const r=await fetch('/api/join/revoke',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:it.token})});const j=await r.json().catch(()=>({}));
+        if(!r.ok)throw new Error(j.error||'削除できませんでした');
+        save(load().filter(x=>x.token!==it.token));
+        if(cur&&cur.token===it.token){cur=null;clearInterval(timer);$('connect').style.display='none';$('verify').style.display='none';step(1);}
+        renderMine();
+      }catch(err){alert(err.message);d.disabled=false}
+      return;}
+    const b=e.target.closest('[data-open]');if(!b)return;const it=load().find(x=>x.token===b.dataset.open);if(it)show(it);});
   document.addEventListener('click',async e=>{const b=e.target.closest('[data-copy]');if(!b||!cur)return;const t=b.dataset.copy==='url'?cur.url:cur.prompt;
     try{await navigator.clipboard.writeText(t);const o=b.textContent;b.textContent='コピーしました';setTimeout(()=>b.textContent=o,1500);}catch(err){prompt('コピーしてください',t);}});
   renderMine();
