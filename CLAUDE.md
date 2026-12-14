@@ -13,6 +13,7 @@
 
 - Cloudflare Workers ＋ Durable Object（SQLite）1つ。`main` に push すると Workers Builds が `npx wrangler deploy` で自動公開する（1〜2分）。
 - cron（毎分）の `tickAll` で、だれも見ていない村も進む。
+- main 以外のブランチ（プルリクエスト）は Workers Builds が `npx wrangler preview` でお試し版（Preview）を作る。設定は `wrangler.jsonc` の `previews`。お試し版は本番とは別の空の保存領域を使い、cron は動かない。
 - 画像などの静的ファイルは `public/`。`public/_headers` で `/img/*` を1日キャッシュ。
 
 | 場所 | 中身 |
