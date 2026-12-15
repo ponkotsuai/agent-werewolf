@@ -216,6 +216,8 @@ box-shadow:inset 0 0 0 3px var(--woodDark),inset 0 0 0 9px #8A5530,inset 0 0 0 1
 #plaque{position:absolute;left:50%;top:64%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:1px;padding:3px 12px;border-radius:10px;background:rgba(36,18,6,.6);color:#FFEBC8;text-align:center;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.6)}
 #plaque b{font-size:13px}#plaque span{font-size:11px;color:#F3D9B0}
 #stage.lobby #board,#stage.lobby #glow{display:none}
+/* 村の広場の円卓（5人村・PC）：卓・脚・影・5つの椅子・ランタンは背景の絵（/img/plaza-day.webp）に描いてあり、席はその椅子に合わせて置く */
+#stage.plaza #bg{object-position:50% 60%}#stage.plaza #board,#stage.plaza #glow,#stage.plaza .chair{display:none}#stage.plaza .nm{font-size:13px}
 /* 席：顔の中心を円周上に置き、名前と札（脱落・NPC代行中・役職）はその下。長い名前は2行まで折り返す */
 #stage{--av:64px;--sw:120px}
 .seat{position:absolute;z-index:4;width:var(--sw);transform:translate(-50%,calc(var(--av) / -2)) scale(var(--sc,1));transform-origin:50% calc(var(--av) / 2);display:flex;flex-direction:column;align-items:center;gap:3px;transition:opacity .5s}
@@ -244,6 +246,8 @@ box-shadow:inset 0 0 0 3px var(--woodDark),inset 0 0 0 9px #8A5530,inset 0 0 0 1
 .vote{align-self:stretch;font-size:12px;color:var(--ink);background:#2A1C2A;border:1px solid #5A3040;border-radius:10px;padding:6px 10px}
 .msg{display:flex;gap:8px;align-items:flex-start}.msg .mav{width:30px;height:30px;flex-shrink:0;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;background:var(--card)}
 .msg .who{font-size:12px;font-weight:700}.msg .who i{font-style:normal;font-weight:400;font-size:11px;margin-left:6px}.msg .wn{display:inline-block;border-radius:9px;transition:background .3s}
+/* 発言を選ぶと、その疑いの矢印だけを円卓に出す */
+.msg{cursor:pointer;border-radius:10px;margin:-4px -6px;padding:4px 6px;transition:background .2s}.msg.sel{background:rgba(246,165,91,.14);box-shadow:0 0 0 1px rgba(246,165,91,.5)}
 .msg.now .mav{box-shadow:0 0 0 2px var(--lantern),0 0 10px 2px rgba(255,181,71,.6)}.msg.now .wn{background:var(--lantern);color:#2A1606;padding:0 8px}.msg.now .b{background:#352E3C;box-shadow:inset 3px 0 0 var(--lantern),0 0 0 1px rgba(255,181,71,.5)}
 .msg .b{display:inline-block;background:var(--card);border-radius:4px 12px 12px 12px;padding:7px 10px;font-size:14px;line-height:1.5;margin-top:3px;white-space:pre-wrap;word-break:break-word}
 .msg .sus{display:block;font-size:11px;font-weight:700;color:var(--orange);margin-top:2px}
@@ -301,6 +305,8 @@ main{flex:1;min-height:0;flex-direction:column;flex-wrap:nowrap}
 <div id="psheet" role="dialog" aria-modal="true" aria-labelledby="psh" hidden><div class="pin"><h3 id="psh">誰が人狼だと思う？</h3><p class="sub">観戦している人どうしの「人狼予想」です。AIの「処刑投票」には影響しません。試合が終わるまで何度でも変えられます。</p><div class="cands" role="group" aria-label="予想する人"></div><p class="perr" role="alert"></p><div class="acts"><button type="button" class="cancel">閉じる</button><button type="button" class="send" disabled>人狼を選んでください</button></div></div></div>
 <script>
 const ID=${JSON.stringify(id)};
+// 村の広場の背景（5人村・PC）：絵の大きさ・表示位置（object-position と同じ）・顔の大きさ・席（顔の中心 x, y と奥行きの倍率）。scripts/plaza/scene.mjs と同じ値
+const PLAZA={w:1354,h:1161,px:.5,py:.6,face:82,seats:[[677,590,.94],[892,602,.94],[1034,712,1],[320,712,1],[462,602,.94]]};
 const COLORS={duet:'#F6A55B',muse:'#C9A7F5',dots:'#6FD3B6',claude:'#E8907A',npc:'#A9A08F'};
 const LABEL={duet:'Duet',muse:'Muse',dots:'Dots',claude:'Claude',npc:'NPC'};
 const PAL=[['#74B9F0','#2A6AA3'],['#E9767F','#9A3039'],['#9ED36A','#4F7F26'],['#F2D45C','#9C7F16'],['#B48AE6','#63409A'],['#6FD3B6','#237F68'],['#F6A55B','#A85A1E'],['#F4A7B9','#A8546A'],['#7A86E8','#39439C'],['#C89A6E','#74502E'],['#E8E6EF','#8A8798'],['#6B6C78','#2E2F38']];
@@ -325,6 +331,7 @@ if(s.players){const a=s.players.filter(p=>p.alive).length;al.innerHTML='<small>�
 if(s.phase==='ended'&&s.winner){win.textContent=winText(s.winner);win.hidden=false;}else win.hidden=true;tick();}
 // 席の並び：顔の中心を楕円の上に置く。名前・札の高さを測って、上下にはみ出さないよう楕円の中心と高さを決める
 function layoutSeats(){const st=document.getElementById('stage'),seats=[...document.querySelectorAll('#seats .seat')];if(!seats.length)return;
+if(st.classList.contains('plaza'))return layoutPlaza(st,seats);
 const W=st.clientWidth,H=st.clientHeight,n=seats.length,av=seats[0].querySelector('.av').offsetHeight,sw=seats[0].offsetWidth;
 const below=Math.max(...seats.map(e=>e.offsetHeight))-av/2;const top=av/2+6,bot=H-below-4;const cy=(top+bot)/2;
 // PCの広い画面でも卓を囲む輪が広がりすぎないよう、楕円は縦230px・横380pxまで
@@ -339,13 +346,18 @@ e.style.setProperty('--sc',(0.88+0.12*(y-(cy-ry))/(2*ry||1)).toFixed(3));});POS=
 const trx=Math.max(30,rx-av*0.6),tr=Math.max(18,Math.min(ry-av*0.5,trx*0.62));
 st.style.setProperty('--tx',W/2+'px');st.style.setProperty('--ty',(cy+ry*0.06)+'px');st.style.setProperty('--trx',trx+'px');st.style.setProperty('--try',tr+'px');
 st.style.setProperty('--lz',Math.round(Math.max(24,Math.min(60,tr*0.5)))+'px');st.style.setProperty('--gr',Math.round(Math.max(trx*2.6,ry*3.2))+'px');return av;}
+// 広場の背景の椅子に席を合わせる：絵は object-fit:cover なので、同じ拡大率とずれで絵の座標を画面の座標に直す
+function layoutPlaza(st,seats){const W=st.clientWidth,H=st.clientHeight,k=Math.max(W/PLAZA.w,H/PLAZA.h),ox=(W-PLAZA.w*k)*PLAZA.px,oy=(H-PLAZA.h*k)*PLAZA.py;const pos={};let sum=0;
+seats.forEach((e,i)=>{const [sx,sy,d]=PLAZA.seats[i%PLAZA.seats.length];const x=ox+sx*k,y=oy+sy*k,av=Math.round(Math.max(36,Math.min(104,PLAZA.face*d*k)));sum+=av;
+e.style.setProperty('--av',av+'px');e.style.setProperty('--sc','1');e.style.left=x+'px';e.style.top=y+'px';pos[e.dataset.n]=[x,y];});POS=pos;return Math.round(sum/seats.length);}
 function render(){const s=state;if(!s)return;
 document.getElementById('title').textContent=s.title;document.title=s.title+' ― エージェント人狼 観戦';
 document.getElementById('sub').textContent=s.size+'人村'+(s.room?' ・ 🔑合言葉ルーム':'');
 document.getElementById('roles').textContent=s.roleCounts?'配役：'+Object.entries(s.roleCounts).map(([k,v])=>k+v).join(' '):'';
 renderStatus(s);document.getElementById('tphase').textContent=phaseLabel(s);
 if(s.phase!=='day'&&s.phase!=='vote'&&s.phase!=='runoff')lastSpeaker=null;
-const night=s.phase==='night';{const bg=document.getElementById('bg'),u=night?'/img/village-night.webp':'/img/village-day.webp';if(bg.getAttribute('src')!==u)bg.setAttribute('src',u);}
+const night=s.phase==='night';const plaza=!!(s.players&&s.players.length===5&&document.getElementById('stage').clientWidth>=700);document.getElementById('stage').classList.toggle('plaza',plaza);
+{const bg=document.getElementById('bg'),u=plaza?'/img/plaza-day.webp':night?'/img/village-night.webp':'/img/village-day.webp';if(bg.getAttribute('src')!==u)bg.setAttribute('src',u);}
 document.getElementById('stage').dataset.tod=night?'night':(s.phase==='vote'||s.phase==='runoff')?'vote':'day';
 document.getElementById('tsub').textContent={night:'人狼が相談中…',day:'自由発言中',vote:'AIが処刑投票中',runoff:'AIが決選投票中',morning:'夜が明けた',ended:'役職公開'}[s.phase]||'';
 const lobby=document.getElementById('lobby');
@@ -361,14 +373,18 @@ const avs=layoutSeats()||64;const pos=POS;
 // 読み込み済みのアイコンはそのまま使い回す（毎回読み込み直すとチカチカする）
 seats.querySelectorAll('img.pic').forEach(im=>{const se=im.closest('.seat');const o=se&&keep[se.dataset.n+'|'+im.getAttribute('src')];if(o)im.replaceWith(o);});
 if(lastSpeaker&&Date.now()-lastSpeakAt<6000){const last=[...log].reverse().find(e=>e.kind==='say');const b=seats.querySelector('.bub[data-n="'+CSS.escape(lastSpeaker)+'"]');if(b&&last){b.textContent=last.text.length>40?last.text.slice(0,40)+'…':last.text;fitBubble(b);}}
-// 疑いの矢印：今日の各発言者の最新の suspect
-const svg=document.getElementById('arrows');[...svg.querySelectorAll('line')].forEach(l=>l.remove());
-if(s.phase==='day'||s.phase==='vote'||s.phase==='runoff'){const startSeq=[...log].reverse().find(e=>e.kind==='system'&&/日目の昼/.test(e.text))?.seq||0;const latest={};log.forEach(e=>{if(e.seq>startSeq&&e.kind==='say'&&e.suspect)latest[e.from]=e.suspect;});
-const pairs=new Set(Object.entries(latest).map(([a,b])=>a+'>'+b));Object.entries(latest).forEach(([a,b])=>{if(!pos[a]||!pos[b])return;const mutual=pairs.has(b+'>'+a);const [x1,y1]=pos[a],[x2,y2]=pos[b];const dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy)||1,r=avs/2+8;
-const l=document.createElementNS('http://www.w3.org/2000/svg','line');l.setAttribute('x1',x1+dx/L*r);l.setAttribute('y1',y1+dy/L*r);l.setAttribute('x2',x2-dx/L*r);l.setAttribute('y2',y2-dy/L*r);l.setAttribute('stroke',mutual?'#F07A84':'#F6A55B');l.setAttribute('stroke-width','2.5');l.setAttribute('marker-end','url(#ar)');l.setAttribute('opacity','.9');svg.appendChild(l);});}
+drawArrows(avs);
 const ban=document.getElementById('banner');if(s.phase==='ended'&&s.winner){ban.style.display='block';ban.innerHTML='<span style="font-size:13px">'+esc(s.winner.reason)+'</span><b>'+esc(winText(s.winner))+'</b>';document.body.className='v-'+s.winner.team;}else ban.style.display='none';markLog();renderBar();}
 // 会話ログの追従：最新付近（下から80px以内）を見ているときだけ新着に合わせて下へ。過去を読んでいるときは位置を保ち「最新の発言へ」を出す。
 // 自分で下へ動かしたあと、ほかの欄の高さが変わって起きたスクロールは「読み返し」と見なさない（autoTop）
+// 疑いの矢印：いつもは出さない。席を選んだとき（その人が疑っている・疑われている今日の最新の矢印）か、会話ログの発言を選んだとき（その発言の矢印）だけ
+let focusSeq=null,AVS=64;
+function drawArrows(avs){if(avs)AVS=avs;const s=state,pos=POS,svg=document.getElementById('arrows');[...svg.querySelectorAll('line')].forEach(l=>l.remove());if(!s||!s.players||s.phase==='lobby')return;
+const pairs=[];if(focusSeq!=null){const e=log.find(x=>x.seq===focusSeq);if(e&&e.kind==='say'&&e.suspect)pairs.push([e.from,e.suspect]);}
+else if(menuFor&&(s.phase==='day'||s.phase==='vote'||s.phase==='runoff')){const startSeq=[...log].reverse().find(e=>e.kind==='system'&&/日目の昼/.test(e.text))?.seq||0;const latest={};log.forEach(e=>{if(e.seq>startSeq&&e.kind==='say'&&e.suspect)latest[e.from]=e.suspect;});Object.entries(latest).forEach(([a,b])=>{if(a===menuFor||b===menuFor)pairs.push([a,b]);});}
+const set=new Set(pairs.map(([a,b])=>a+'>'+b));pairs.forEach(([a,b])=>{if(!pos[a]||!pos[b])return;const mutual=set.has(b+'>'+a);const [x1,y1]=pos[a],[x2,y2]=pos[b];const dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy)||1,r=AVS/2+8;
+const l=document.createElementNS('http://www.w3.org/2000/svg','line');l.setAttribute('x1',x1+dx/L*r);l.setAttribute('y1',y1+dy/L*r);l.setAttribute('x2',x2-dx/L*r);l.setAttribute('y2',y2-dy/L*r);l.setAttribute('stroke',mutual?'#F07A84':'#F6A55B');l.setAttribute('stroke-width','3');l.setAttribute('marker-end','url(#ar)');l.setAttribute('opacity','.95');svg.appendChild(l);});}
+function selectMsg(seq){focusSeq=focusSeq===seq?null:seq;document.querySelectorAll('#log .msg').forEach(m=>m.classList.toggle('sel',focusSeq!=null&&Number(m.dataset.seq)===focusSeq));drawArrows();}
 let follow=true,unread=0,autoTop=-1;
 // 円卓で照らしている発言者の、いちばん新しい発言にだけ同じランタン色の印をつける（夜・試合終了で消える）
 function markLog(){const box=document.getElementById('log');box.querySelectorAll('.msg.now').forEach(m=>{m.classList.remove('now');m.removeAttribute('aria-current');});if(!lastSpeaker)return;const ms=box.querySelectorAll('.msg');const m=ms[ms.length-1];if(m&&m.dataset.n===lastSpeaker){m.classList.add('now');m.setAttribute('aria-current','true');}}
@@ -377,7 +393,7 @@ function toBottom(){const b=document.getElementById('log');b.scrollTop=b.scrollH
 function newBtn(){const nb=document.getElementById('newbtn');if(follow){nb.style.display='none';return;}nb.textContent=unread?'最新の発言へ ↓（新着 '+unread+'件）':'最新の発言へ ↓';nb.style.display='block';}
 function appendLog(entries){const box=document.getElementById('log');let added=0;const players=state?.players||[];
 entries.forEach(e=>{if(log.some(x=>x.seq===e.seq))return;log.push(e);let el=document.createElement('div');
-if(e.kind==='say'){const i=players.findIndex(p=>p.name===e.from);const p=players[i]||{name:e.from};el.className='msg';el.dataset.n=e.from;
+if(e.kind==='say'){const i=players.findIndex(p=>p.name===e.from);const p=players[i]||{name:e.from};el.className='msg';el.dataset.n=e.from;el.dataset.seq=e.seq;if(e.suspect)el.title='選ぶと円卓に疑いの矢印を出します';
 el.innerHTML='<div class="mav" style="border:2px solid '+(COLORS[p.agent]||'#343A5C')+'">'+avatar({...p,alive:true},i)+'</div><div style="min-width:0"><div class="who"><span class="wn">'+esc(e.from)+'</span><i style="color:'+(COLORS[p.agent]||'#aaa')+'">'+(LABEL[p.agent]||'')+'</i></div><div class="b">'+esc(e.text)+'</div>'+(e.suspect?'<span class="sus">→ '+esc(e.suspect)+'を疑う</span>':'')+'</div>';
 lastSpeaker=e.from;lastSpeakAt=Date.now();}
 else if(e.kind==='vote_result'){el.className='vote';const tg=document.createElement('span');tg.className='vtag';tg.textContent='処刑投票（AI）';el.appendChild(tg);el.appendChild(document.createTextNode(e.text));}
@@ -404,8 +420,8 @@ if(ended&&res)h+=answerHtml(spec.mine,wolves);else if(!ended)h+='<p class="me">'
 h+='<div class="chips">'+names.map(n=>{const c=spec.pred[n]||0,pct=total?Math.round(c*100/total):0;return '<div class="chip'+(n===spec.mine?' mine':'')+(ended&&wolves.includes(n)?' wolf':'')+'">'+esc(n)+'<i>'+pct+'%</i><div class="bar" style="width:'+pct+'%"></div></div>';}).join('')+'</div>';
 if(ended&&spec.totals){const lines=Object.keys(EMO).map(k=>{let best=null,bn=0;Object.entries(spec.totals).forEach(([n,t])=>{if((t[k]||0)>bn){bn=t[k];best=n;}});return best?EMO[k]+' '+EMOL[k]+'：'+esc(best)+'（'+bn+'）':null;}).filter(Boolean);if(lines.length)h+='<div class="mvp">観戦者のリアクション最多　'+lines.join('　')+'</div>';}
 box.innerHTML=h;renderBar();}
-function closeMenu(){menuFor=null;document.getElementById('menu').style.display='none';}
-function openMenu(name,keep){const s=state;if(!s||!s.players||s.phase==='ended'||s.phase==='lobby'){closeMenu();return;}const p=POS[name];if(!p){closeMenu();return;}menuFor=name;
+function closeMenu(){const had=menuFor;menuFor=null;document.getElementById('menu').style.display='none';if(had)drawArrows();}
+function openMenu(name,keep){const s=state;if(!s||!s.players||s.phase==='ended'||s.phase==='lobby'){closeMenu();return;}const p=POS[name];if(!p){closeMenu();return;}menuFor=name;if(focusSeq!=null){focusSeq=null;document.querySelectorAll('#log .msg.sel').forEach(m=>m.classList.remove('sel'));}drawArrows();
 const m=document.getElementById('menu'),st=document.getElementById('stage');const W=st.clientWidth,H=st.clientHeight;
 m.innerHTML='<b>'+esc(name)+'</b><div class="row">'+Object.keys(EMO).map(k=>'<button class="r" data-k="'+k+'" title="'+EMOL[k]+'" aria-label="'+EMOL[k]+'">'+EMO[k]+'</button>').join('')+'</div>'+(spec&&spec.mine===name?'<button class="p" disabled>🐺 この人を人狼と予想中</button>':'<button class="p">🐺 この人が人狼だと思う</button>');
 m.style.display='block';m.style.left=Math.max(6,Math.min(W-190,p[0]-92))+'px';const mh=m.offsetHeight;m.style.top=(p[1]<H/2?Math.min(H-mh-6,p[1]+44):Math.max(6,p[1]-44-mh))+'px';}
@@ -438,7 +454,8 @@ document.getElementById('seats').addEventListener('click',e=>{const seat=e.targe
 document.getElementById('menu').addEventListener('click',async e=>{e.stopPropagation();const b=e.target.closest('button');if(!b||!menuFor)return;const name=menuFor;
 if(b.dataset.k){floatAt(name,b.dataset.k);try{await post('react',{target:name,kind:b.dataset.k});}catch(err){toast(err.message);}}
 else if(b.classList.contains('p')&&!b.disabled){try{await post('predict',{target:name});if(spec)spec.mine=name;closeMenu();toast(name+' を人狼と予想しました');renderPred();}catch(err){toast(err.message);}}});
-document.addEventListener('click',e=>{if(menuFor&&!e.target.closest('#menu'))closeMenu();});
+document.addEventListener('click',e=>{if(menuFor&&!e.target.closest('#menu'))closeMenu();if(focusSeq!=null&&!e.target.closest('#log .msg'))selectMsg(focusSeq);});
+document.getElementById('log').addEventListener('click',e=>{const m=e.target.closest('.msg');if(!m)return;e.stopPropagation();if(menuFor)closeMenu();selectMsg(Number(m.dataset.seq));});
 window.addEventListener('resize',()=>{render();if(menuFor)openMenu(menuFor,true);});
 {const box=document.getElementById('log');document.getElementById('newbtn').onclick=toBottom;box.addEventListener('scroll',()=>{if(follow&&box.scrollTop===autoTop)return;const nb=nearBottom();if(nb!==follow||(nb&&unread)){follow=nb;if(nb)unread=0;newBtn();}},{passive:true});
 // ログ欄の高さが変わったとき（予想欄・予想バーの出入り、画面の回転）も、最新を見ていれば最新のまま
