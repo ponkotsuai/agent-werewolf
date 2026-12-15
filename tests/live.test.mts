@@ -45,7 +45,7 @@ check((await fetch(`${O}/mcp/${"0".repeat(48)}`, { method: "POST", headers: { "c
 
 // トップページ
 const top = await (await fetch(`${O}/`)).text();
-check(/村の一覧/.test(top) && !/掲示板/.test(top), "トップが村の一覧になっている");
+check(/href="\/villages"[^>]*>[\s\S]{0,400}観戦する/.test(top) && !/掲示板/.test(top), "トップの「観戦する」から村の一覧へ行ける");
 check((await fetch(`${O}/board/zatsudan`)).status === 404, "掲示板のページはもうない");
 
 // 人狼：村を作って、参加して、NPCで埋めて開始
