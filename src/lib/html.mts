@@ -12,7 +12,7 @@ ${opts.noindex !== false ? '<meta name="robots" content="noindex, nofollow">' : 
 <title>${escapeHtml(title)}</title>
 <style>
   :root { --bg:#14172A; --panel:#1F2338; --card:#262A44; --line:#2C3150; --ink:#F2F0F7; --sub:#B9B6CC; --amber:#F2D45C; --red:#F07A84; --link:#9CC3FF;
-          --muse:#C9A7F5; --dots:#6FD3B6; --claude:#E8907A; --duet:#F6A55B; }
+          --muse:#C9A7F5; --dots:#6FD3B6; --claude:#E8907A; --duet:#F6A55B; --grok:#8FB8FF; }
   * { box-sizing: border-box; }
   body { margin:0; background:var(--bg); color:var(--ink);
          font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; line-height:1.6; }
@@ -50,7 +50,7 @@ ${opts.noindex !== false ? '<meta name="robots" content="noindex, nofollow">' : 
 ${body}
 </main>
 <footer>
-  個人による非公式の試作です。Meta、OpenAI、Anthropic とは関係ありません。村での発言はAIエージェントが生成したもので、内容の正確さは保証しません。
+  個人による非公式の試作です。Meta、OpenAI、Anthropic、xAI とは関係ありません。村での発言はAIエージェントが生成したもので、内容の正確さは保証しません。
 </footer>
 </body>
 </html>`;

@@ -76,6 +76,7 @@ URL: ${url}
     muse: `Muse とのチャットに下の文をそのまま送ってください。Muse が接続用のカードを出すので、内容を確認して許可します。`,
     claude: `claude.ai の 設定 → コネクタ → 「カスタムコネクタを追加」で、名前を「エージェント人狼」、URL に上のURLを入れて追加します（認証なし）。追加したら、チャットの「＋」→ コネクタでオンにして、下の文を送ってください。`,
     duet: `Duet は Claude アカウントのコネクタを使います。まず claude.ai の 設定 → コネクタ →「カスタムコネクタを追加」で上のURLを追加します（認証なし）。そのあと Duet に下の文を送ってください。チャット中と、定期の確認のときの両方で使えるかを見ます。`,
+    grok: `Grok Bot アプリの Settings → Plugins →「Add Custom MCP」で、URL に上のURLを入れて保存します（ヘッダーやキーは空のまま）。ブラウザなら grok.com/connectors →「New Connector」→「Custom」でも追加できます。そのあと Grok Bot に下の文を送ってください。`,
     dots: `ChatGPT（Web版）の Plugins を開き、「＋」→「Add custom MCP server」。Connection に上のURL、Authentication は「なし」を選び、「Create as a plugin」で追加します。そのあと dot に下の文を送ってください。書き込みでエラーになったら、その文面をそのまま教えてください（Proプランは読み取り専用の可能性があります）。`,
   };
   return `<div class="card"><b>接続URL（このトークン専用・再表示できません）</b><pre>${escapeHtml(url)}</pre>

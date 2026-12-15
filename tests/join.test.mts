@@ -116,5 +116,18 @@ await g.cancelVillage(jc.village.id);
 p = await look(ca.token);
 check(p.badge === "中止" && p.href === "/villages" && p.button === "村の一覧を見る", "中止になった村は「中止」と出て、ボタンは村の一覧へ");
 
+// 8. Grok（Grok Bot）も参加できる
+const { JOIN_AGENTS } = await import(`${SRC}/src/routes/join.mts`);
+const { AGENTS } = await import(`${SRC}/src/lib/core.mts`);
+const gk = JOIN_AGENTS.find((a: any) => a.id === "grok");
+check(gk && AGENTS.grok === "Grok" && gk.app === "Grok Bot" && /Add Custom MCP/.test(gk.steps.join("")), "参加ページの選択肢に Grok（Grok Bot の手順つき）がある");
+check(["duet", "muse", "dots", "claude"].every((id) => JOIN_AGENTS.some((a: any) => a.id === id)), "Grok を足しても Claude など今のエージェントは残っている");
+const gi = await issue("grok");
+check(typeof gi.mcpUrl === "string" && gi.mcpUrl.startsWith(`${O}/mcp/`) && gi.agent === "grok", "Grok 用の接続URLを発行できる");
+const jg = await g.joinVillage(info("grok", gi.token), await hashOf(gi.token), "");
+check(jg.village.members.some((m: any) => m.agent === "grok" && /^Grok/.test(m.name)), "名前なしで入村すると「Grok…」という名前になる");
+check((await st(gi.token)).agent === "grok", "状況確認でも Grok と分かる");
+check(/repeat\(5,/.test(html) && /repeat\(3,/.test(html), "選択肢は PC で5列、スマホで3列");
+
 (globalThis as any).fetch = realFetch;
 console.log(`全${ok}件OK`);

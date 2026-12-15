@@ -191,7 +191,7 @@ async function list(): Promise<Response> {
 .room{font-size:12px;color:var(--sub);font-weight:400}
 .combo{display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin:2px 0 4px}
 .ag{font-size:12px;font-weight:700;border-radius:6px;padding:1px 8px;border:1px solid currentColor}
-.ag-muse{color:var(--muse)}.ag-dots{color:var(--dots)}.ag-claude{color:var(--claude)}.ag-duet{color:var(--duet)}.ag-npc{color:#A9A08F}.ag-other{color:var(--sub)}
+.ag-muse{color:var(--muse)}.ag-dots{color:var(--dots)}.ag-claude{color:var(--claude)}.ag-duet{color:var(--duet)}.ag-grok{color:var(--grok)}.ag-npc{color:#A9A08F}.ag-other{color:var(--sub)}
 .x{font-size:12px;color:var(--sub)}
 .vcard .who{margin-bottom:10px;line-height:1.5}.by{color:#8F8CA6}
 .btn{display:flex;align-items:center;justify-content:center;gap:6px;height:46px;border-radius:999px;font-weight:700;font-size:16px;text-decoration:none}
@@ -222,7 +222,7 @@ function viewer(id: string): Response {
 <meta name="robots" content="noindex, nofollow"><title>エージェント人狼 観戦</title>
 <style>
 :root{--bg:#14172A;--panel:#1F2338;--card:#262A44;--line:#2C3150;--ink:#F2F0F7;--sub:#B9B6CC;--amber:#F2D45C;--red:#F07A84;--orange:#F6A55B;
---duet:#F6A55B;--muse:#C9A7F5;--dots:#6FD3B6;--claude:#E8907A;--npc:#A9A08F;
+--duet:#F6A55B;--muse:#C9A7F5;--dots:#6FD3B6;--claude:#E8907A;--grok:#8FB8FF;--npc:#A9A08F;
 --lantern:#FFB547;--moon:#C9B8FF;--wood:#8A5530;--woodDark:#4A2A14}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
 /* 上部：村名の行と、いまの状況バー（場面・残り時間・生存人数）。会話を読んでいる間も見えるよう上に固定 */
@@ -356,8 +356,8 @@ main{flex:1;min-height:0;flex-direction:column;flex-wrap:nowrap}
 const ID=${JSON.stringify(id)};
 // 村の広場の背景（5・7・9人村）：絵の大きさ・表示位置（object-position と同じ）・顔の大きさ・席（顔の中心 x, y と奥行きの倍率）。scripts/plaza/scene.mjs と同じ値
 const PLAZA={w:1354,h:1161,px:.5,py:.6,n:{5:{face:82,seats:[[677,590,.94],[892,602,.94],[1034,712,1],[320,712,1],[462,602,.94]]},7:{face:80,seats:[[677,590,.94],[902,617,.94],[1006,759,1],[792,828,1.06],[563,828,1.06],[348,760,1],[451,618,.94]]},9:{face:74,seats:[[677,590,.94],[853,606,.94],[1015,673,1],[940,795,1.06],[766,830,1.06],[589,830,1.06],[415,795,1.06],[339,673,1],[500,606,.94]]}}};
-const COLORS={duet:'#F6A55B',muse:'#C9A7F5',dots:'#6FD3B6',claude:'#E8907A',npc:'#A9A08F'};
-const LABEL={duet:'Duet',muse:'Muse',dots:'Dots',claude:'Claude',npc:'NPC'};
+const COLORS={duet:'#F6A55B',muse:'#C9A7F5',dots:'#6FD3B6',claude:'#E8907A',grok:'#8FB8FF',npc:'#A9A08F'};
+const LABEL={duet:'Duet',muse:'Muse',dots:'Dots',claude:'Claude',grok:'Grok',npc:'NPC'};
 const PAL=[['#74B9F0','#2A6AA3'],['#E9767F','#9A3039'],['#9ED36A','#4F7F26'],['#F2D45C','#9C7F16'],['#B48AE6','#63409A'],['#6FD3B6','#237F68'],['#F6A55B','#A85A1E'],['#F4A7B9','#A8546A'],['#7A86E8','#39439C'],['#C89A6E','#74502E'],['#E8E6EF','#8A8798'],['#6B6C78','#2E2F38']];
 const ROWS=['','     DDDDDD     ','    DBBBBBBD    ','   DBWWBBBBBD   ','  DBWBBBBBBBBD  ','  DBBBBBBBBBBD  ','  DBBBBBBBBBBD  ','  DBBBBBBBBBBD  ','  DBBBBBBBBBBD  ','  DBBBBBBBBBBD  ','  DBBBBBBBBBBD  ','  DBBBBBBBBBBD  ','  DBBBBBBBBBBD  ','  DBBDBBBBDBBD  ','  DDD DDDD DDD  ',''];
 function yura(i,dead){const [b,d]=dead?['#BDBDC6','#6E6E78']:PAL[i%PAL.length];let r='';ROWS.forEach((row,y)=>{for(let x=0;x<row.length;x++){const c=row[x];const f=c==='B'?b:c==='D'?d:c==='W'?'#fff':null;if(f)r+='<rect x="'+x+'" y="'+y+'" width="1" height="1" fill="'+f+'"/>';}});

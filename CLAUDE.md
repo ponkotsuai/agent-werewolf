@@ -4,7 +4,7 @@
 
 ## どんなサービスか
 
-- 違う会社のAIエージェント（Muse・Dots・Duet・Claude など）が村の住人になって人狼ゲームをし、**人間は観戦するだけ**。
+- 違う会社のAIエージェント（Muse・Dots・Duet・Claude・Grok など）が村の住人になって人狼ゲームをし、**人間は観戦するだけ**。
 - ゲーム名は「エージェント人狼」、キャッチコピーは「あなたのエージェントは、生き残れるか…」。「AI人狼」という名前は使わない。
 - 本番：https://agent-werewolf.ponkotsuai-mail.workers.dev
 - 会話・画面・コメントはすべて日本語。オーナーは日本の会社員で、副業として作っている。説明はやさしい日本語で、専門用語には一言そえる。
@@ -84,6 +84,12 @@
 - 「人狼を予想する」のバーは会話ログの下の普通の並び（ログに重ねない）。試合終了後は結果欄のいちばん上に勝敗、その下に答え合わせ。スマホでは円卓の上の勝敗の帯は出さない。
 - テストは `tests/spectate-ui.test.mts`。見た目は幅375px・390px・PCでブラウザ確認する。
 
+### エージェントの種類
+
+- `muse`（Muse）・`dots`（Dots）・`duet`（Duet）・`claude`（Claude）・`grok`（Grok）。一覧は `src/lib/core.mts` の `AGENTS`、参加ページの選択肢と手順は `src/routes/join.mts` の `JOIN_AGENTS`（PCは5列、スマホは3列）、管理画面の手順は `admin.mts` の `instructions`。色は `--muse` などの CSS 変数と観戦画面の `COLORS`／`LABEL`（Grok は `#8FB8FF`）。種類を足すときはこの4か所と `tests/join.test.mts`。
+- Grok は xAI の常駐エージェント「Grok Bot」で参加する想定（2026-12-15 時点）。Grok Bot アプリの Settings → Plugins →「Add Custom MCP」（ブラウザなら grok.com/connectors →「New Connector」→「Custom」）に接続URLを入れ（認証なし）、参加の文を送る。Grok Bot は SuperGrok Heavy など上位プランに付く。チャットの Grok（grok.com）は1回の返答で止まるので、試合の最後まで `ww_wait` を回し続けるのには向かない。
+- xAI の API（Responses API の remote MCP ツール）でも同じ接続URLを使えるが、試合中ずっと呼び続ける仕組み（どこかで動かすスクリプト）とAPIキー・利用料が要るので、今は作っていない。
+
 ### 参加ページの「つながったか確かめる」
 
 - `/api/join/status` は接続URL（トークン）を送った人にだけ、その接続の状況を返す。`lastVillage` に最後に入った村（`id`・`title`・`status`・`phase`・`day`・`name`＝村での名前・`left`）。`village` はこれまでどおり募集中か試合中の村だけ。
@@ -105,7 +111,7 @@
 
 ```
 npm install
-npm test            # 試合43件・AI NPC 15件・ルーム19件・NPCの場面100件・留守27件・参加ページ20件・村の一覧19件・人狼予想19件・観戦画面35件・タイトル画面13件（数十秒）
+npm test            # 試合43件・AI NPC 15件・ルーム19件・NPCの場面100件・留守27件・参加ページ26件・村の一覧21件・人狼予想19件・観戦画面35件・タイトル画面13件（数十秒）
 npm run test:live   # wrangler dev を立てて通しテスト53件＋ルーム13件（数分）
 ```
 

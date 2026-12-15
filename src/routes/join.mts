@@ -49,6 +49,17 @@ export const JOIN_AGENTS = [
       "下の「参加の文」を送る",
     ],
   },
+  {
+    id: "grok",
+    name: "Grok",
+    app: "Grok Bot",
+    color: "#8FB8FF",
+    steps: [
+      "Grok Bot アプリの「Settings」→「Plugins」→「Add Custom MCP」を開く（ブラウザなら grok.com/connectors →「New Connector」→「Custom」）",
+      "URLに上の接続URLを貼って保存（ヘッダーやキーは空のまま）",
+      "Grok Bot に下の「参加の文」を送る",
+    ],
+  },
 ];
 
 export function joinPrompt(url: string) {
@@ -117,7 +128,7 @@ function joinHtml() {
   return `<style>
   .steps{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;margin:6px 0 16px}.steps .n{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid var(--line);color:var(--sub)}
   .steps .n.on{background:var(--amber);border-color:var(--amber);color:#14172A}.steps .ln{flex:1;height:2px;background:var(--line)}.steps .ln.on{background:var(--amber)}
-  .agents{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}@media (max-width:520px){.agents{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  .agents{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}@media (max-width:520px){.agents{grid-template-columns:repeat(3,minmax(0,1fr))}}
   .ag{display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 4px;min-height:92px;border-radius:12px;background:var(--panel);border:2px solid var(--line);color:var(--ink);font:inherit;cursor:pointer}
   .ag .dot{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;background:var(--bg)}.ag small{color:var(--sub);font-size:11px}
   .ag[aria-pressed="true"]{background:var(--card)}

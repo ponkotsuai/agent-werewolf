@@ -24,6 +24,12 @@ const F = villageFixtures(Date.UTC(2026, 11, 14, 12, 0, 0));
 check(mod.progressLabel({ phase: "day", day: 2 }) === "2日目・昼", "進行は「2日目・昼」のように出る");
 check(mod.progressLabel({ phase: "night", day: 1 }) === "初日・夜" && mod.progressLabel({ phase: "vote", day: 3 }) === "3日目・投票", "初日の夜・投票も分かる");
 check(mod.agentCombo(F.live.members).map((a: any) => a.label).join(" × ") === "Muse × Dots × Duet × NPC", "組み合わせは会社ごとに1つずつ、NPCは最後");
+{
+  const gm = [{ agent: "claude", isNpc: false }, { agent: "grok", isNpc: false }, { agent: "x", isNpc: true }];
+  check(mod.agentCombo(gm).map((a: any) => a.label).join(" × ") === "Claude × Grok × NPC", "Grok も組み合わせに「Grok」と出る（Claude と並べて）");
+  const vh = await (await route(new Request(`${O}/village/none`), {})).text();
+  check(/\.ag-grok\{color:var\(--grok\)\}/.test(await listHtml()) && /grok:'#8FB8FF'/.test(vh) && /grok:'Grok'/.test(vh), "Grok の色と名前が一覧と観戦画面にある");
+}
 
 // 1. 試合中あり
 load([F.live, F.live2, F.open, F.ended, F.cancelled]);

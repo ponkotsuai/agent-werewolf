@@ -6,6 +6,7 @@ export const AGENTS: Record<string, string> = {
   dots: "Dots",
   claude: "Claude",
   duet: "Duet",
+  grok: "Grok",
 };
 
 export type TokenInfo = {
