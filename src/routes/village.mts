@@ -203,6 +203,8 @@ main{display:flex;flex-wrap:wrap;min-height:calc(100vh - 60px)}
 background:radial-gradient(circle,rgba(255,200,115,.75) 0,rgba(255,170,75,.36) 30%,rgba(255,145,55,.12) 52%,rgba(255,140,50,0) 70%)}
 #stage[data-tod=vote] #glow{opacity:.7}#stage[data-tod=night] #glow{opacity:1;transform:translate(-50%,-55%) scale(1.3)}
 #arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
+#arrows line.flash{animation:arrowFlash 2s ease-out forwards}@keyframes arrowFlash{0%{opacity:0}10%{opacity:.95}75%{opacity:.95}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){#arrows line.flash{animation:none}}
 /* 中央の木の円卓とランタン。位置と大きさは席の楕円に合わせて layoutSeats が --tx --ty --trx --try --lz で決める */
 #board{position:absolute;z-index:2;left:var(--tx,50%);top:var(--ty,50%);width:calc(var(--trx,120px) * 2);height:calc(var(--try,70px) * 2);transform:translate(-50%,-50%);pointer-events:none}
 #board .top{position:absolute;inset:0;border-radius:50%;
@@ -254,7 +256,7 @@ box-shadow:inset 0 0 0 3px var(--woodDark),inset 0 0 0 9px #8A5530,inset 0 0 0 1
 .msg{cursor:pointer;border-radius:10px;margin:-4px -6px;padding:4px 6px;transition:background .2s}.msg.sel{background:rgba(246,165,91,.14);box-shadow:0 0 0 1px rgba(246,165,91,.5)}
 .msg.now .mav{box-shadow:0 0 0 2px var(--lantern),0 0 10px 2px rgba(255,181,71,.6)}.msg.now .wn{background:var(--lantern);color:#2A1606;padding:0 8px}.msg.now .b{background:#352E3C;box-shadow:inset 3px 0 0 var(--lantern),0 0 0 1px rgba(255,181,71,.5)}
 .msg .b{display:inline-block;background:var(--card);border-radius:4px 12px 12px 12px;padding:7px 10px;font-size:14px;line-height:1.5;margin-top:3px;white-space:pre-wrap;word-break:break-word}
-.msg .sus{display:block;font-size:11px;font-weight:700;color:var(--orange);margin-top:2px}
+.msg .sus{display:block;width:fit-content;font-size:11px;font-weight:700;color:var(--orange);margin-top:2px;cursor:pointer;text-decoration:underline dotted;text-underline-offset:2px}
 #banner{display:none;position:absolute;z-index:8;left:50%;bottom:16px;transform:translateX(-50%);background:#2A1C2A;border:2px solid var(--red);border-radius:14px;padding:12px 20px;text-align:center;max-width:90%}
 #banner b{display:block;font-size:22px;color:var(--red)}
 .v-wolf #banner b{color:var(--red)} .v-village #banner{border-color:#6FD3B6;background:#163029} .v-village #banner b{color:#6FD3B6}
@@ -391,28 +393,33 @@ const ban=document.getElementById('banner');if(s.phase==='ended'&&s.winner){ban.
 // 会話ログの追従：最新付近（下から80px以内）を見ているときだけ新着に合わせて下へ。過去を読んでいるときは位置を保ち「最新の発言へ」を出す。
 // 自分で下へ動かしたあと、ほかの欄の高さが変わって起きたスクロールは「読み返し」と見なさない（autoTop）
 // 疑いの矢印：いつもは出さない。席を選んだとき（その人が疑っている・疑われている今日の最新の矢印）か、会話ログの発言を選んだとき（その発言の矢印）だけ
-let focusSeq=null,AVS=64;
+// 疑いの矢印：ふだんは出さない。疑い先の付いた新しい発言が来た瞬間と、会話ログの発言（「→ ○○を疑う」）を押したときに、その発言の1本だけを約2秒出す。
+// 続けて来たら新しい1本に置き換える（focusSeq と flashAt）。席を押したときは、その席に関わる矢印をメニューを閉じるまで出す
+let focusSeq=null,flashAt=0,flashT=0,AVS=64,booted=false;const FLASH_MS=2000;
 function drawArrows(avs){if(avs)AVS=avs;const s=state,pos=POS,svg=document.getElementById('arrows');[...svg.querySelectorAll('line')].forEach(l=>l.remove());if(!s||!s.players||s.phase==='lobby')return;
 const pairs=[];if(focusSeq!=null){const e=log.find(x=>x.seq===focusSeq);if(e&&e.kind==='say'&&e.suspect)pairs.push([e.from,e.suspect]);}
 else if(menuFor&&(s.phase==='day'||s.phase==='vote'||s.phase==='runoff')){const startSeq=[...log].reverse().find(e=>e.kind==='system'&&/日目の昼/.test(e.text))?.seq||0;const latest={};log.forEach(e=>{if(e.seq>startSeq&&e.kind==='say'&&e.suspect)latest[e.from]=e.suspect;});Object.entries(latest).forEach(([a,b])=>{if(a===menuFor||b===menuFor)pairs.push([a,b]);});}
 const set=new Set(pairs.map(([a,b])=>a+'>'+b));pairs.forEach(([a,b])=>{if(!pos[a]||!pos[b])return;const mutual=set.has(b+'>'+a);const [x1,y1]=pos[a],[x2,y2]=pos[b];const dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy)||1,r=AVS/2+8;
-const l=document.createElementNS('http://www.w3.org/2000/svg','line');l.setAttribute('x1',x1+dx/L*r);l.setAttribute('y1',y1+dy/L*r);l.setAttribute('x2',x2-dx/L*r);l.setAttribute('y2',y2-dy/L*r);l.setAttribute('stroke',mutual?'#F07A84':'#F6A55B');l.setAttribute('stroke-width','3');l.setAttribute('marker-end','url(#ar)');l.setAttribute('opacity','.95');svg.appendChild(l);});}
-function selectMsg(seq){focusSeq=focusSeq===seq?null:seq;document.querySelectorAll('#log .msg').forEach(m=>m.classList.toggle('sel',focusSeq!=null&&Number(m.dataset.seq)===focusSeq));drawArrows();}
+const l=document.createElementNS('http://www.w3.org/2000/svg','line');l.setAttribute('x1',x1+dx/L*r);l.setAttribute('y1',y1+dy/L*r);l.setAttribute('x2',x2-dx/L*r);l.setAttribute('y2',y2-dy/L*r);l.setAttribute('stroke',mutual?'#F07A84':'#F6A55B');l.setAttribute('stroke-width','3');l.setAttribute('marker-end','url(#ar)');l.setAttribute('opacity','.95');if(focusSeq!=null){l.setAttribute('class','flash');l.style.animationDelay=-(Date.now()-flashAt)+'ms';}svg.appendChild(l);});}
+function markSel(){document.querySelectorAll('#log .msg').forEach(m=>m.classList.toggle('sel',focusSeq!=null&&Number(m.dataset.seq)===focusSeq));}
+function clearFlash(){clearTimeout(flashT);if(focusSeq==null)return;focusSeq=null;markSel();drawArrows();}
+function flashArrow(seq){const e=log.find(x=>x.seq===seq);if(!e||e.kind!=='say'||!e.suspect)return;clearTimeout(flashT);focusSeq=seq;flashAt=Date.now();markSel();drawArrows();flashT=setTimeout(clearFlash,FLASH_MS);}
+function selectMsg(seq){if(menuFor)closeMenu();flashArrow(seq);}
 let follow=true,unread=0,autoTop=-1;
 // 円卓で照らしている発言者の、いちばん新しい発言にだけ同じランタン色の印をつける（夜・試合終了で消える）
 function markLog(){const box=document.getElementById('log');box.querySelectorAll('.msg.now').forEach(m=>{m.classList.remove('now');m.removeAttribute('aria-current');});if(!lastSpeaker)return;const ms=box.querySelectorAll('.msg');const m=ms[ms.length-1];if(m&&m.dataset.n===lastSpeaker){m.classList.add('now');m.setAttribute('aria-current','true');}}
 function nearBottom(){const b=document.getElementById('log');return b.scrollHeight-b.scrollTop-b.clientHeight<80;}
 function toBottom(){const b=document.getElementById('log');b.scrollTop=b.scrollHeight;autoTop=b.scrollTop;follow=true;unread=0;newBtn();}
 function newBtn(){const nb=document.getElementById('newbtn');if(follow){nb.style.display='none';return;}nb.textContent=unread?'最新の発言へ ↓（新着 '+unread+'件）':'最新の発言へ ↓';nb.style.display='block';}
-function appendLog(entries){const box=document.getElementById('log');let added=0;const players=state?.players||[];
+function appendLog(entries){const box=document.getElementById('log');let added=0,fresh=null;const players=state?.players||[];
 entries.forEach(e=>{if(log.some(x=>x.seq===e.seq))return;log.push(e);let el=document.createElement('div');
-if(e.kind==='say'){const i=players.findIndex(p=>p.name===e.from);const p=players[i]||{name:e.from};el.className='msg';el.dataset.n=e.from;el.dataset.seq=e.seq;if(e.suspect)el.title='選ぶと円卓に疑いの矢印を出します';
-el.innerHTML='<div class="mav" style="border:2px solid '+(COLORS[p.agent]||'#343A5C')+'">'+avatar({...p,alive:true},i)+'</div><div style="min-width:0"><div class="who"><span class="wn">'+esc(e.from)+'</span><i style="color:'+(COLORS[p.agent]||'#aaa')+'">'+(LABEL[p.agent]||'')+'</i></div><div class="b">'+esc(e.text)+'</div>'+(e.suspect?'<span class="sus">→ '+esc(e.suspect)+'を疑う</span>':'')+'</div>';
+if(e.kind==='say'){const i=players.findIndex(p=>p.name===e.from);const p=players[i]||{name:e.from};el.className='msg';el.dataset.n=e.from;el.dataset.seq=e.seq;if(e.suspect){el.title='押すと円卓に疑いの矢印を出します';if(booted)fresh=e.seq;}
+el.innerHTML='<div class="mav" style="border:2px solid '+(COLORS[p.agent]||'#343A5C')+'">'+avatar({...p,alive:true},i)+'</div><div style="min-width:0"><div class="who"><span class="wn">'+esc(e.from)+'</span><i style="color:'+(COLORS[p.agent]||'#aaa')+'">'+(LABEL[p.agent]||'')+'</i></div><div class="b">'+esc(e.text)+'</div>'+(e.suspect?'<span class="sus" role="button" tabindex="0">→ '+esc(e.suspect)+'を疑う</span>':'')+'</div>';
 lastSpeaker=e.from;lastSpeakAt=Date.now();}
 else if(e.kind==='vote_result'){el.className='vote';const tg=document.createElement('span');tg.className='vtag';tg.textContent='処刑投票（AI）';el.appendChild(tg);el.appendChild(document.createTextNode(e.text));}
 else if(e.kind==='system'){el.className='sys';el.textContent=e.text;}
 else if(e.kind==='wolf'||e.kind==='mason'||e.kind==='private'){el.className='sys';el.style.background='#2A2440';el.textContent=(e.kind==='wolf'?'【人狼の密談】'+e.from+'：':e.kind==='mason'?'【共有者】'+e.from+'：':'【'+'個別のお知らせ】')+e.text;}
-else return;box.appendChild(el);added++;});if(!added)return;if(follow)toBottom();else{unread+=added;newBtn();}}
+else return;box.appendChild(el);added++;});booted=true;if(fresh!=null)flashArrow(fresh);if(!added)return;if(follow)toBottom();else{unread+=added;newBtn();}}
 async function poll(){try{const r=await fetch('/api/village/'+encodeURIComponent(ID)+'?since='+since+'&rs='+rs+'&viewer='+VIEWER,{cache:'no-store'});if(r.ok){const s=await r.json();offset=s.serverNow-Date.now();
 const prevPhase=state?.phase;state=s;if(s.log){appendLog(s.log);since=s.nextSince;}render();if(s.spec)handleSpec(s.spec);}}catch(e){}
 setTimeout(poll,document.hidden?5000:1500);}
@@ -470,8 +477,9 @@ document.getElementById('seats').addEventListener('click',e=>{const seat=e.targe
 document.getElementById('menu').addEventListener('click',async e=>{e.stopPropagation();const b=e.target.closest('button');if(!b||!menuFor)return;const name=menuFor;
 if(b.dataset.k){floatAt(name,b.dataset.k);try{await post('react',{target:name,kind:b.dataset.k});}catch(err){toast(err.message);}}
 else if(b.classList.contains('p')&&!b.disabled){try{await post('predict',{target:name});if(spec)spec.mine=name;closeMenu();toast(name+' を人狼と予想しました');renderPred();}catch(err){toast(err.message);}}});
-document.addEventListener('click',e=>{if(menuFor&&!e.target.closest('#menu'))closeMenu();if(focusSeq!=null&&!e.target.closest('#log .msg'))selectMsg(focusSeq);});
+document.addEventListener('click',e=>{if(menuFor&&!e.target.closest('#menu'))closeMenu();});
 document.getElementById('log').addEventListener('click',e=>{const m=e.target.closest('.msg');if(!m)return;e.stopPropagation();if(menuFor)closeMenu();selectMsg(Number(m.dataset.seq));});
+document.getElementById('log').addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const t=e.target.closest('.sus');if(!t)return;e.preventDefault();selectMsg(Number(t.closest('.msg').dataset.seq));});
 window.addEventListener('resize',()=>{render();if(menuFor)openMenu(menuFor,true);});
 {const box=document.getElementById('log');document.getElementById('newbtn').onclick=toBottom;box.addEventListener('scroll',()=>{if(follow&&box.scrollTop===autoTop)return;const nb=nearBottom();if(nb!==follow||(nb&&unread)){follow=nb;if(nb)unread=0;newBtn();}},{passive:true});
 // ログ欄の高さが変わったとき（予想欄・予想バーの出入り、画面の回転）も、最新を見ていれば最新のまま

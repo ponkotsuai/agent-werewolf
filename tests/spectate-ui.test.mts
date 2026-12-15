@@ -78,7 +78,10 @@ const fits = [5, 7, 9].every((n) => [[375, n <= 5 ? 210 : n <= 7 ? 236 : 262], [
 check(fits, "スマホでは全部の席が顔と名札ごと円卓の高さと横幅に収まり、背景の絵は舞台をすき間なく覆う");
 check(/#stage\.plaza\[data-tod=night\] #bg\{filter:none\}/.test(css) && /#stage\.plaza\[data-tod=night\] #shade\{/.test(css), "広場の夜は絵がすでに暗いので、影を薄くして名前と会話を読める明るさに保つ");
 const arrowSrc = js.slice(js.indexOf("function drawArrows"), js.indexOf("function selectMsg"));
-check(/const pairs=\[\];if\(focusSeq!=null\)/.test(arrowSrc) && /menuFor/.test(arrowSrc) && /drawArrows\(avs\)/.test(js) && /function selectMsg\(seq\)/.test(js), "疑いの矢印は常に出さず、発言か席を選んだときだけ、その発言・その席に関わるものを出す");
+check(/const pairs=\[\];if\(focusSeq!=null\)/.test(arrowSrc) && /menuFor/.test(arrowSrc) && /drawArrows\(avs\)/.test(js) && /function selectMsg\(seq\)\{if\(menuFor\)closeMenu\(\);flashArrow\(seq\);\}/.test(js), "疑いの矢印は常に出さず、発言を押したときはその発言の1本、席を押したときはその席に関わるものだけを出す");
+const flashSrc = js.slice(js.indexOf("function flashArrow"), js.indexOf("function selectMsg"));
+check(/const FLASH_MS=2000;/.test(js) && /clearTimeout\(flashT\);focusSeq=seq;flashAt=Date\.now\(\)/.test(flashSrc) && /flashT=setTimeout\(clearFlash,FLASH_MS\)/.test(flashSrc) && /@keyframes arrowFlash/.test(css), "疑いの矢印は約2秒でふっと消え、続けて来たら表示中の矢印を新しい1本に置き換える");
+check(/if\(booted\)fresh=e\.seq;/.test(js) && /booted=true;if\(fresh!=null\)flashArrow\(fresh\);/.test(js) && /class="sus" role="button" tabindex="0"/.test(js), "疑い先の付いた新しい発言が来た瞬間に矢印を出し（開いたときの過去ログでは出さない）、「→ ○○を疑う」を押すと出し直せる");
 
 check(/classList\.contains\('below'\)&&document\.getElementById\('stage'\)\.classList\.contains\('plaza'\)\)\{dx=st\.left\+st\.width\/2/.test(js), "広場の円卓で吹き出しが席の下に出るときは卓のまんなかへ寄せ、左右の席の名前を隠さない");
 console.log(`\n全${ok}件OK`);
