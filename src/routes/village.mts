@@ -216,9 +216,11 @@ box-shadow:inset 0 0 0 3px var(--woodDark),inset 0 0 0 9px #8A5530,inset 0 0 0 1
 #plaque{position:absolute;left:50%;top:64%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:1px;padding:3px 12px;border-radius:10px;background:rgba(36,18,6,.6);color:#FFEBC8;text-align:center;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.6)}
 #plaque b{font-size:13px}#plaque span{font-size:11px;color:#F3D9B0}
 #stage.lobby #board,#stage.lobby #glow{display:none}
-/* 村の広場の円卓（5人村・PC）：卓・脚・影・5つの椅子・ランタンは背景の絵（/img/plaza-day.webp）に描いてあり、席はその椅子に合わせて置く */
-#stage.plaza #bg{object-position:50% 60%}#stage.plaza #board,#stage.plaza #glow,#stage.plaza .chair{display:none}#stage.plaza .nm{font-size:13px}
-/* 席：顔の中心を円周上に置き、名前と札（脱落・NPC代行中・役職）はその下。長い名前は2行まで折り返す */
+/* 村の広場の円卓（5人村）：卓・脚・影・5つの椅子・ランタンは背景の絵（/img/plaza-day.webp・plaza-night.webp）に描いてあり、席はその椅子に合わせて置く。
+   スマホでは layoutPlaza が絵の大きさと位置を直接決める（5つの席が横幅に収まるよう拡大率を選ぶ）。夜の絵はすでに暗いので、重ねる影は薄くする */
+#stage.plaza #bg{object-position:50% 60%}#stage.plaza[data-tod=night] #bg{filter:none}
+#stage.plaza[data-tod=night] #shade{background:linear-gradient(180deg,rgba(14,12,36,.12),rgba(14,12,36,.32))}#stage.plaza #board,#stage.plaza #glow,#stage.plaza .chair{display:none}#stage.plaza .nm{font-size:13px}
+/* 席：顔の中心を円周上に置き、名前と札（脱落・NPC代行中・役職）はその下。長い名前は1行で省略する（全文は席の説明と会話ログ） */
 #stage{--av:64px;--sw:120px}
 .seat{position:absolute;z-index:4;width:var(--sw);transform:translate(-50%,calc(var(--av) / -2)) scale(var(--sc,1));transform-origin:50% calc(var(--av) / 2);display:flex;flex-direction:column;align-items:center;gap:3px;transition:opacity .5s}
 /* 椅子の背もたれ：顔の後ろから少しのぞかせ、卓を囲んで座っているように見せる。奥の席は少し小さく（--sc） */
@@ -230,7 +232,7 @@ box-shadow:inset 0 0 0 3px var(--woodDark),inset 0 0 0 9px #8A5530,inset 0 0 0 1
 .seat.speaking .nm{background:var(--lantern);color:#2A1606;border-color:var(--lantern)!important;box-shadow:0 0 10px rgba(255,181,71,.65)}
 .seat.speaking::before{content:'';position:absolute;left:50%;top:calc(var(--av) / 2);width:calc(var(--av) * 2.7);height:calc(var(--av) * 2.7);transform:translate(-50%,-50%);border-radius:50%;z-index:-2;pointer-events:none;background:radial-gradient(circle,rgba(255,200,115,.6),rgba(255,170,70,.25) 45%,rgba(255,160,60,0) 70%)}
 .seat.dead .av{filter:grayscale(1);border-style:dashed;opacity:.6}
-.nm{font-size:12px;font-weight:700;line-height:1.25;padding:2px 8px;border-radius:9px;background:var(--panel);border:1px solid var(--line);max-width:100%;text-align:center;overflow-wrap:anywhere;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.nm{font-size:12px;font-weight:700;line-height:1.25;padding:2px 8px;border-radius:9px;background:var(--panel);border:1px solid var(--line);max-width:100%;box-sizing:border-box;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .seat.dead .nm{color:var(--sub);background:#191C2E}
 .tags{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 4px;max-width:100%}
 .role{font-size:11px;font-weight:700;color:var(--amber);background:rgba(20,23,42,.8);border-radius:999px;padding:0 6px}
@@ -305,7 +307,7 @@ main{flex:1;min-height:0;flex-direction:column;flex-wrap:nowrap}
 <div id="psheet" role="dialog" aria-modal="true" aria-labelledby="psh" hidden><div class="pin"><h3 id="psh">誰が人狼だと思う？</h3><p class="sub">観戦している人どうしの「人狼予想」です。AIの「処刑投票」には影響しません。試合が終わるまで何度でも変えられます。</p><div class="cands" role="group" aria-label="予想する人"></div><p class="perr" role="alert"></p><div class="acts"><button type="button" class="cancel">閉じる</button><button type="button" class="send" disabled>人狼を選んでください</button></div></div></div>
 <script>
 const ID=${JSON.stringify(id)};
-// 村の広場の背景（5人村・PC）：絵の大きさ・表示位置（object-position と同じ）・顔の大きさ・席（顔の中心 x, y と奥行きの倍率）。scripts/plaza/scene.mjs と同じ値
+// 村の広場の背景（5人村）：絵の大きさ・表示位置（object-position と同じ）・顔の大きさ・席（顔の中心 x, y と奥行きの倍率）。scripts/plaza/scene.mjs と同じ値
 const PLAZA={w:1354,h:1161,px:.5,py:.6,face:82,seats:[[677,590,.94],[892,602,.94],[1034,712,1],[320,712,1],[462,602,.94]]};
 const COLORS={duet:'#F6A55B',muse:'#C9A7F5',dots:'#6FD3B6',claude:'#E8907A',npc:'#A9A08F'};
 const LABEL={duet:'Duet',muse:'Muse',dots:'Dots',claude:'Claude',npc:'NPC'};
@@ -331,7 +333,7 @@ if(s.players){const a=s.players.filter(p=>p.alive).length;al.innerHTML='<small>�
 if(s.phase==='ended'&&s.winner){win.textContent=winText(s.winner);win.hidden=false;}else win.hidden=true;tick();}
 // 席の並び：顔の中心を楕円の上に置く。名前・札の高さを測って、上下にはみ出さないよう楕円の中心と高さを決める
 function layoutSeats(){const st=document.getElementById('stage'),seats=[...document.querySelectorAll('#seats .seat')];if(!seats.length)return;
-if(st.classList.contains('plaza'))return layoutPlaza(st,seats);
+if(st.classList.contains('plaza'))return layoutPlaza(st,seats);document.getElementById('bg').removeAttribute('style');
 const W=st.clientWidth,H=st.clientHeight,n=seats.length,av=seats[0].querySelector('.av').offsetHeight,sw=seats[0].offsetWidth;
 const below=Math.max(...seats.map(e=>e.offsetHeight))-av/2;const top=av/2+6,bot=H-below-4;const cy=(top+bot)/2;
 // PCの広い画面でも卓を囲む輪が広がりすぎないよう、楕円は縦230px・横380pxまで
@@ -346,8 +348,15 @@ e.style.setProperty('--sc',(0.88+0.12*(y-(cy-ry))/(2*ry||1)).toFixed(3));});POS=
 const trx=Math.max(30,rx-av*0.6),tr=Math.max(18,Math.min(ry-av*0.5,trx*0.62));
 st.style.setProperty('--tx',W/2+'px');st.style.setProperty('--ty',(cy+ry*0.06)+'px');st.style.setProperty('--trx',trx+'px');st.style.setProperty('--try',tr+'px');
 st.style.setProperty('--lz',Math.round(Math.max(24,Math.min(60,tr*0.5)))+'px');st.style.setProperty('--gr',Math.round(Math.max(trx*2.6,ry*3.2))+'px');return av;}
-// 広場の背景の椅子に席を合わせる：絵は object-fit:cover なので、同じ拡大率とずれで絵の座標を画面の座標に直す
-function layoutPlaza(st,seats){const W=st.clientWidth,H=st.clientHeight,k=Math.max(W/PLAZA.w,H/PLAZA.h),ox=(W-PLAZA.w*k)*PLAZA.px,oy=(H-PLAZA.h*k)*PLAZA.py;const pos={};let sum=0;
+// 広場の背景の椅子に席を合わせる。PCは絵が object-fit:cover なので、同じ拡大率とずれで絵の座標を画面の座標に直す。
+// スマホ（幅700px未満）は左右の席（絵の x 320〜1034）が名札ごと横幅に収まる拡大率にし、席の中心を舞台の少し上に置く。絵の大きさと位置は img に直接書く
+function plazaFit(W,H,sw){const xs=PLAZA.seats.map(e=>e[0]),ys=PLAZA.seats.map(e=>e[1]);const span=Math.max(...xs)-Math.min(...xs),cx=(Math.max(...xs)+Math.min(...xs))/2,cy=(Math.max(...ys)+Math.min(...ys))/2;
+let k=Math.min((W-sw-8)/span,H/290);k=Math.max(k,W/PLAZA.w,H/PLAZA.h);let ox=W/2-cx*k,oy=H*0.42-cy*k;
+ox=Math.min(0,Math.max(W-PLAZA.w*k,ox));oy=Math.min(0,Math.max(H-PLAZA.h*k,oy));return {k,ox,oy};}
+function layoutPlaza(st,seats){const W=st.clientWidth,H=st.clientHeight,bg=document.getElementById('bg');let k,ox,oy;
+if(W<700){({k,ox,oy}=plazaFit(W,H,seats[0].offsetWidth));Object.assign(bg.style,{inset:'auto',left:ox+'px',top:oy+'px',width:PLAZA.w*k+'px',height:PLAZA.h*k+'px',objectFit:'fill'});}
+else{k=Math.max(W/PLAZA.w,H/PLAZA.h);ox=(W-PLAZA.w*k)*PLAZA.px;oy=(H-PLAZA.h*k)*PLAZA.py;bg.removeAttribute('style');}
+const pos={};let sum=0;
 seats.forEach((e,i)=>{const [sx,sy,d]=PLAZA.seats[i%PLAZA.seats.length];const x=ox+sx*k,y=oy+sy*k,av=Math.round(Math.max(36,Math.min(104,PLAZA.face*d*k)));sum+=av;
 e.style.setProperty('--av',av+'px');e.style.setProperty('--sc','1');e.style.left=x+'px';e.style.top=y+'px';pos[e.dataset.n]=[x,y];});POS=pos;return Math.round(sum/seats.length);}
 function render(){const s=state;if(!s)return;
@@ -356,8 +365,8 @@ document.getElementById('sub').textContent=s.size+'人村'+(s.room?' ・ 🔑合
 document.getElementById('roles').textContent=s.roleCounts?'配役：'+Object.entries(s.roleCounts).map(([k,v])=>k+v).join(' '):'';
 renderStatus(s);document.getElementById('tphase').textContent=phaseLabel(s);
 if(s.phase!=='day'&&s.phase!=='vote'&&s.phase!=='runoff')lastSpeaker=null;
-const night=s.phase==='night';const plaza=!!(s.players&&s.players.length===5&&document.getElementById('stage').clientWidth>=700);document.getElementById('stage').classList.toggle('plaza',plaza);
-{const bg=document.getElementById('bg'),u=plaza?'/img/plaza-day.webp':night?'/img/village-night.webp':'/img/village-day.webp';if(bg.getAttribute('src')!==u)bg.setAttribute('src',u);}
+const night=s.phase==='night';const plaza=!!(s.players&&s.players.length===5);document.getElementById('stage').classList.toggle('plaza',plaza);
+{const bg=document.getElementById('bg'),u=plaza?(night?'/img/plaza-night.webp':'/img/plaza-day.webp'):night?'/img/village-night.webp':'/img/village-day.webp';if(bg.getAttribute('src')!==u)bg.setAttribute('src',u);}
 document.getElementById('stage').dataset.tod=night?'night':(s.phase==='vote'||s.phase==='runoff')?'vote':'day';
 document.getElementById('tsub').textContent={night:'人狼が相談中…',day:'自由発言中',vote:'AIが処刑投票中',runoff:'AIが決選投票中',morning:'夜が明けた',ended:'役職公開'}[s.phase]||'';
 const lobby=document.getElementById('lobby');
@@ -408,7 +417,10 @@ function tick(){const s=state;const el=document.getElementById('timer');const dl
 setInterval(tick,250);
 
 
-function fitBubble(b){const st=document.getElementById('stage').getBoundingClientRect();b.classList.remove('below');b.style.transform='';let r=b.getBoundingClientRect();if(r.top<st.top+4){b.classList.add('below');r=b.getBoundingClientRect();}let dx=0;if(r.left<st.left+6)dx=st.left+6-r.left;else if(r.right>st.right-6)dx=st.right-6-r.right;if(dx)b.style.transform='translateX('+dx+'px)';}
+function fitBubble(b){const st=document.getElementById('stage').getBoundingClientRect();b.classList.remove('below');b.style.transform='';let r=b.getBoundingClientRect();if(r.top<st.top+4){b.classList.add('below');r=b.getBoundingClientRect();}let dx=0;
+// 広場の円卓で吹き出しが席の下に出るときは、卓のまんなか（だれも座っていない所）へ寄せて、左右の席の名前を隠さない
+if(b.classList.contains('below')&&document.getElementById('stage').classList.contains('plaza')){dx=st.left+st.width/2-(r.left+r.width/2);r={left:r.left+dx,right:r.right+dx};}
+if(r.left<st.left+6)dx+=st.left+6-r.left;else if(r.right>st.right-6)dx+=st.right-6-r.right;if(dx)b.style.transform='translateX('+dx+'px)';}
 function toast(t){const el=document.getElementById('toast');el.textContent=t;el.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>el.style.display='none',2200);}
 function floatAt(name,k){const p=POS[name];if(!p)return;const el=document.createElement('div');el.className='float';el.textContent=EMO[k]||'';el.style.left=(p[0]+(Math.random()*28-14))+'px';el.style.top=(p[1]-18)+'px';el.style.setProperty('--dx',(Math.random()*50-25)+'px');document.getElementById('stage').appendChild(el);setTimeout(()=>el.remove(),2000);}
 function handleSpec(sp){if(spec)(sp.reacts||[]).slice(-12).forEach((r,i)=>setTimeout(()=>floatAt(r.to,r.k),i*120));rs=sp.rn||rs;const pm=spec&&spec.mine;spec=sp;renderPred();if(menuFor&&(pm!==sp.mine||state.phase==='ended'||!POS[menuFor]))openMenu(menuFor,true);}

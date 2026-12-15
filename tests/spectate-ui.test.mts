@@ -25,7 +25,7 @@ check(/'<small>生存<\/small>'\+a\+' \/ '\+s\.players\.length\+'人'/.test(js),
 // 2. 円卓
 check(/<span class="out">脱落<\/span>/.test(js) && /'（脱落）'/.test(js), "脱落者は色だけでなく「脱落」の札を出す");
 check(/\.seat\.speaking \.av\{border-color:var\(--lantern\)/.test(css) && /\.seat\.speaking \.nm\{background:var\(--lantern\)/.test(css) && /\.seat\.speaking::before\{/.test(css), "発言者の席だけをランタン色で照らす（顔の枠・名札・足もとの光）");
-check(/-webkit-line-clamp:2/.test(css) && /title="'\+esc\(p\.name\)/.test(js), "長い名前は席で2行まで折り返し、全文は席の説明に入る");
+check(/\.nm\{[^}]*white-space:nowrap;overflow:hidden;text-overflow:ellipsis/.test(css) && /title="'\+esc\(p\.name\)/.test(js), "長い名前は席では1行で「…」と省略し、全文は席の説明と会話ログで読める");
 const mobile = css.slice(css.indexOf("/* スマホ：上部を2行"));
 check(/#stage\{flex:0 0 auto;height:min\(var\(--sh,210px\),40dvh\)/.test(mobile) && /#plaque\{display:none\}/.test(mobile), "スマホでは円卓の高さを画面の4割までに抑える（卓の上の場面の札は状況バーと重なるので出さない）");
 
@@ -64,4 +64,18 @@ const run = (speaker: string | null, last: string) => { const { doc, cls } = mk(
 check(run("ラス", "ラス") === true && run("ラス", "ホウ助") === false && run(null, "ラス") === false, "会話ログでは、円卓で照らしている人のいちばん新しい発言に同じランタン色の印");
 check(/\.msg\.now \.wn\{background:var\(--lantern\)/.test(css), "ログの名前もランタン色の札になり、席の名札と見比べられる");
 
+// 7. 村の広場の円卓（5人村）：背景に描いた卓と椅子に席を合わせる。疑いの矢印は選んだときだけ
+const { existsSync } = await import("node:fs");
+check(existsSync(`${SRC}/public/img/plaza-day.webp`) && existsSync(`${SRC}/public/img/plaza-night.webp`), "広場の背景（昼・夜）の絵がある");
+check(/players\.length===5\);/.test(js) && /night\?'\/img\/plaza-night\.webp':'\/img\/plaza-day\.webp'/.test(js), "5人村はPCでもスマホでも広場の円卓にし、夜は夜の絵に替える");
+const plaza = new Function(js.slice(js.indexOf("const PLAZA="), js.indexOf("function layoutPlaza")) + "\nreturn { PLAZA, plazaFit };")();
+const fits = [[375, 210], [390, 210], [360, 170], [640, 260]].every(([W, H]) => { const sw = 84, { k, ox, oy } = plaza.plazaFit(W, H, sw);
+  const inside = plaza.PLAZA.seats.every(([x, y]: number[]) => { const sx = ox + x * k, sy = oy + y * k; return sx - sw / 2 >= 0 && sx + sw / 2 <= W && sy > 0 && sy < H; });
+  return inside && ox <= 0 && oy <= 0 && ox + plaza.PLAZA.w * k >= W && oy + plaza.PLAZA.h * k >= H; });
+check(fits, "スマホでは5つの席が名札ごと円卓の高さと横幅に収まり、背景の絵は舞台をすき間なく覆う");
+check(/#stage\.plaza\[data-tod=night\] #bg\{filter:none\}/.test(css) && /#stage\.plaza\[data-tod=night\] #shade\{/.test(css), "広場の夜は絵がすでに暗いので、影を薄くして名前と会話を読める明るさに保つ");
+const arrowSrc = js.slice(js.indexOf("function drawArrows"), js.indexOf("function selectMsg"));
+check(/const pairs=\[\];if\(focusSeq!=null\)/.test(arrowSrc) && /menuFor/.test(arrowSrc) && /drawArrows\(avs\)/.test(js) && /function selectMsg\(seq\)/.test(js), "疑いの矢印は常に出さず、発言か席を選んだときだけ、その発言・その席に関わるものを出す");
+
+check(/classList\.contains\('below'\)&&document\.getElementById\('stage'\)\.classList\.contains\('plaza'\)\)\{dx=st\.left\+st\.width\/2/.test(js), "広場の円卓で吹き出しが席の下に出るときは卓のまんなかへ寄せ、左右の席の名前を隠さない");
 console.log(`\n全${ok}件OK`);

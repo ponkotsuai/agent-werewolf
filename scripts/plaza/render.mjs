@@ -10,7 +10,7 @@ const { chromium } = await import(process.env.PW_CORE || "playwright-core");
 const exe = ci > 0 ? process.argv[ci + 1] : undefined;
 const repo = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../..");
 const browser = await chromium.launch({ executablePath: exe, headless: true, args: ["--no-sandbox"] });
-for (const [name, bg, night] of [["plaza-day", "village-day", false]]) {
+for (const [name, bg, night] of [["plaza-day", "village-day", false], ["plaza-night", "village-night", true]]) {
   const img = fs.readFileSync(path.join(repo, "public/img", bg + ".webp")).toString("base64");
   const html = `<html><body style="margin:0"><div style="position:relative;width:${W}px;height:${H}px"><img src="data:image/webp;base64,${img}" style="position:absolute;inset:0;width:100%;height:100%"><div style="position:absolute;inset:0">${sceneSvg({ night })}</div></div></body></html>`;
   const page = await browser.newPage({ viewport: { width: W, height: H } });
