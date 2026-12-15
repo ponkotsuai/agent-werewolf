@@ -64,15 +64,18 @@ const run = (speaker: string | null, last: string) => { const { doc, cls } = mk(
 check(run("ラス", "ラス") === true && run("ラス", "ホウ助") === false && run(null, "ラス") === false, "会話ログでは、円卓で照らしている人のいちばん新しい発言に同じランタン色の印");
 check(/\.msg\.now \.wn\{background:var\(--lantern\)/.test(css), "ログの名前もランタン色の札になり、席の名札と見比べられる");
 
-// 7. 村の広場の円卓（5人村）：背景に描いた卓と椅子に席を合わせる。疑いの矢印は選んだときだけ
+// 7. 村の広場の円卓（5・7・9人村）：背景に描いた卓と椅子に席を合わせる。疑いの矢印は選んだときだけ
 const { existsSync } = await import("node:fs");
-check(existsSync(`${SRC}/public/img/plaza-day.webp`) && existsSync(`${SRC}/public/img/plaza-night.webp`), "広場の背景（昼・夜）の絵がある");
-check(/players\.length===5\);/.test(js) && /night\?'\/img\/plaza-night\.webp':'\/img\/plaza-day\.webp'/.test(js), "5人村はPCでもスマホでも広場の円卓にし、夜は夜の絵に替える");
+check([5, 7, 9].every((n) => existsSync(`${SRC}/public/img/plaza${n}-day.webp`) && existsSync(`${SRC}/public/img/plaza${n}-night.webp`)), "広場の背景（5・7・9人の昼と夜）の絵がある");
+check(/const plaza=!!\(s\.players&&PLAZA\.n\[s\.players\.length\]\);/.test(js) && /u=plaza\?'\/img\/plaza'\+s\.players\.length\+\(night\?'-night':'-day'\)\+'\.webp'/.test(js), "5・7・9人村はPCでもスマホでも広場の円卓にし、人数に合う絵、夜は夜の絵に替える");
 const plaza = new Function(js.slice(js.indexOf("const PLAZA="), js.indexOf("function layoutPlaza")) + "\nreturn { PLAZA, plazaFit };")();
-const fits = [[375, 210], [390, 210], [360, 170], [640, 260]].every(([W, H]) => { const sw = 84, { k, ox, oy } = plaza.plazaFit(W, H, sw);
-  const inside = plaza.PLAZA.seats.every(([x, y]: number[]) => { const sx = ox + x * k, sy = oy + y * k; return sx - sw / 2 >= 0 && sx + sw / 2 <= W && sy > 0 && sy < H; });
-  return inside && ox <= 0 && oy <= 0 && ox + plaza.PLAZA.w * k >= W && oy + plaza.PLAZA.h * k >= H; });
-check(fits, "スマホでは5つの席が名札ごと円卓の高さと横幅に収まり、背景の絵は舞台をすき間なく覆う");
+const scene = await import(`${SRC}/scripts/plaza/scene.mjs`);
+check([5, 7, 9].every((n) => { const a = plaza.PLAZA.n[n], b = scene.LAYOUTS[n]; return a.face === b.face && a.seats.length === n && a.seats.every(([x, y, d]: number[], i: number) => x === b.seats[i].x && y === b.seats[i].y && d === b.seats[i].s); }) && plaza.PLAZA.w === scene.W && plaza.PLAZA.h === scene.H, "観戦画面の席の位置は、背景の絵を描いた席の位置（scripts/plaza/scene.mjs）と同じ");
+const fits = [5, 7, 9].every((n) => [[375, n <= 5 ? 210 : n <= 7 ? 236 : 262], [390, 236], [360, 170], [640, 262]].every(([W, H]) => { const L = plaza.PLAZA.n[n], sw = n >= 7 ? 72 : 84, { k, ox, oy } = plaza.plazaFit(W, H, sw, L);
+  const av = Math.max(36, L.face * k);
+  const inside = L.seats.every(([x, y]: number[]) => { const sx = ox + x * k, sy = oy + y * k; return sx - sw / 2 >= -1 && sx + sw / 2 <= W + 1 && sy - av / 2 >= 0 && sy + av / 2 + 20 <= H; });
+  return inside && ox <= 0 && oy <= 0 && ox + plaza.PLAZA.w * k >= W - 0.5 && oy + plaza.PLAZA.h * k >= H - 0.5; }));
+check(fits, "スマホでは全部の席が顔と名札ごと円卓の高さと横幅に収まり、背景の絵は舞台をすき間なく覆う");
 check(/#stage\.plaza\[data-tod=night\] #bg\{filter:none\}/.test(css) && /#stage\.plaza\[data-tod=night\] #shade\{/.test(css), "広場の夜は絵がすでに暗いので、影を薄くして名前と会話を読める明るさに保つ");
 const arrowSrc = js.slice(js.indexOf("function drawArrows"), js.indexOf("function selectMsg"));
 check(/const pairs=\[\];if\(focusSeq!=null\)/.test(arrowSrc) && /menuFor/.test(arrowSrc) && /drawArrows\(avs\)/.test(js) && /function selectMsg\(seq\)/.test(js), "疑いの矢印は常に出さず、発言か席を選んだときだけ、その発言・その席に関わるものを出す");

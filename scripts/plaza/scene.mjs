@@ -3,15 +3,17 @@
 // 村の絵に合わせて、光は右奥から（右の面が明るく、影は左手前に落ちる）。木目・ふちの擦れ・筆のにじみはSVGのフィルターで描く。
 export const W = 1354, H = 1161;
 export const T = { cx: 677, cy: 735, rx: 300, ry: 96, t: 34, leg: 150 };
-// 顔の中心と顔の大きさ（席の順：奥の中央 → 奥の右 → 右 → 左 → 奥の左。時計回り）
-export const SEATS = [
-  { x: 677, y: 590, s: 0.94, kind: "back" },
-  { x: 892, y: 602, s: 0.94, kind: "back" },
-  { x: 1034, y: 712, s: 1, kind: "right" },
-  { x: 320, y: 712, s: 1, kind: "left" },
-  { x: 462, y: 602, s: 0.94, kind: "back" },
-];
-export const FACE = 82;
+// 人数ごとの席：顔の中心（x, y）・奥行きの倍率 s・椅子の向き kind（back 奥／left・right 横／front 手前）。席の順は奥の中央から時計回り。
+// 5人は最初に決めた配置。7人・9人は卓のまわりの楕円（中心 677,712・横 357・縦 122）に、周の長さで等間隔に置いた。
+// 観戦画面のスクリプト（village.mts の PLAZA）と同じ値。変えたら両方直す（tests/spectate-ui.test.mts が照合する）
+const RING = { cx: 677, cy: 712 };
+const seat = (x, y) => { const dy = y - RING.cy, kind = dy < -50 ? "back" : dy > 50 ? "front" : x < RING.cx ? "left" : "right"; return { x, y, s: kind === "back" ? 0.94 : kind === "front" ? 1.06 : 1, kind }; };
+export const LAYOUTS = {
+  5: { face: 82, seats: [[677, 590], [892, 602], [1034, 712], [320, 712], [462, 602]].map(([x, y]) => seat(x, y)) },
+  7: { face: 80, seats: [[677, 590], [902, 617], [1006, 759], [792, 828], [563, 828], [348, 760], [451, 618]].map(([x, y]) => seat(x, y)) },
+  9: { face: 74, seats: [[677, 590], [853, 606], [1015, 673], [940, 795], [766, 830], [589, 830], [415, 795], [339, 673], [500, 606]].map(([x, y]) => seat(x, y)) },
+};
+export const SEATS = LAYOUTS[5].seats, FACE = LAYOUTS[5].face;
 const SH = { dx: -0.42, dy: 0.2 }; // 影の向き：高さ1あたり左へ0.42・手前へ0.2
 
 // 木の部材：塗り＋木目（暗）＋木目（明）。grain は横目 H／縦目 V
@@ -47,7 +49,7 @@ function backChair({ x, y, s }) {
 }
 function sideChair({ x, y, kind }) {
   const dir = kind === "left" ? 1 : -1; // 卓のある向き
-  const bx = x - dir * 30, top = y - 74, seatY = y + 84, ground = 918, far = x + dir * 58;
+  const bx = x - dir * 30, top = y - 74, seatY = y + 84, ground = y + 206, far = x + dir * 58;
   const back = [[bx - 4, ground], [bx + dir * 24, ground + 8]], front = [[far - dir * 4, ground - 10], [far + dir * 8, ground - 2]];
   const legs = [...back, ...front].map(([lx, g], i) => footShadow(lx, g, 92, 9) + post(lx, seatY + 12, lx, g, i % 2 ? 13 : 11, i % 2));
   const seat = `M${bx - dir * 24} ${seatY + 2} L${far + dir * 14} ${seatY - 8} L${far + dir * 22} ${seatY + 10} L${bx - dir * 18} ${seatY + 22} Z`;
@@ -60,6 +62,19 @@ function sideChair({ x, y, kind }) {
   ${wood(seat, "url(#seatTop)", "H")}${wood(edge, "url(#apron)", "H")}
   <path d="M${bx - dir * 18} ${seatY + 21} L${far + dir * 22} ${seatY + 9}" stroke="#F3D19B" stroke-width="2" opacity=".55"/>
   ${legs.slice(2).join("")}</g>`;
+}
+// 手前の席の椅子：背もたれを後ろから見る（卓に寄せてあるので、背もたれの上は卓の手前のふちにかかる）。顔は背もたれの前に重なる。後ろの脚は背もたれの柱から地面まで、前の脚は奥に短く見える
+function frontChair({ x, y, s }) {
+  const w = 118 * s, top = y - 60 * s, l = x - w / 2, r = x + w / 2, seatY = top + 152 * s, ground = seatY + 94 * s, pw = 14 * s;
+  const far = [[l + 22, ground - 16, 0], [r - 22, ground - 16, 1]].map(([lx, g, lit]) => footShadow(lx, g, 70, 8) + post(lx, seatY - 4, lx, g, pw * 0.8, lit));
+  const near = [[l + 8, ground, 0], [r - 8, ground, 1]].map(([lx, g, lit]) => footShadow(lx, g, 110, 10) + post(lx, top + 18 * s, lx, g, pw, lit));
+  const crest = `M${l + 2} ${top + 30 * s} Q${l + 4} ${top - 2} ${x} ${top - 8 * s} Q${r - 4} ${top - 2} ${r - 2} ${top + 30 * s} L${r - 2} ${top + 44 * s} Q${x} ${top + 22 * s} ${l + 2} ${top + 44 * s} Z`;
+  const rail = `M${l + 6} ${seatY - 8} L${r - 6} ${seatY - 8} L${r - 6} ${seatY + 6} L${l + 6} ${seatY + 6} Z`;
+  return `<g><ellipse cx="${x - 40}" cy="${ground + 12}" rx="${w * 0.75}" ry="16" fill="#2A1A0C" opacity=".36" filter="url(#blur8)"/>
+  ${far.join("")}${wood(rail, "url(#apron)", "H")}${near.join("")}
+  ${[-0.2, 0, 0.2].map((f) => post(x + f * w, top + 34 * s, x + f * w, seatY - 6, 9 * s, f > 0)).join("")}
+  ${wood(crest, "url(#crest)", "H")}<path d="${crest}" fill="none" stroke="#2E1B0D" stroke-width="1.4" opacity=".55"/>
+  <path d="M${x + w * 0.1} ${top - 5 * s} Q${r - 6} ${top} ${r - 4} ${top + 26 * s}" fill="none" stroke="#F6D6A0" stroke-width="2" opacity=".6"/></g>`;
 }
 function table(night) {
   const { cx, cy, rx, ry, t, leg } = T, g = cy + t + leg;
@@ -100,9 +115,10 @@ function lantern(night) {
   <path d="M${x + w / 2 - 1} ${top + 18} v${h - 30}" stroke="#A8968A" stroke-width="1.2" opacity=".6"/>
   <path d="M${x - w / 2 - 4} ${base - 10} L${x + w / 2 + 4} ${base - 10} L${x + w / 2} ${base} L${x - w / 2} ${base} Z" fill="#3A302B"/>`;
 }
-export function sceneSvg({ night = false } = {}) {
-  const back = SEATS.filter((s) => s.kind === "back"), side = SEATS.filter((s) => s.kind !== "back");
-  const furniture = `${back.map(backChair).join("")}${table(night)}${side.map(sideChair).join("")}`;
+export function sceneSvg({ night = false, n = 5 } = {}) {
+  const seats = LAYOUTS[n].seats;
+  const back = seats.filter((s) => s.kind === "back"), side = seats.filter((s) => s.kind === "left" || s.kind === "right"), front = seats.filter((s) => s.kind === "front");
+  const furniture = `${back.map(backChair).join("")}${table(night)}${side.map(sideChair).join("")}`, fronts = front.map(frontChair).join("");
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
 <defs>
 ${[1, 3, 4, 8, 14].map((b) => `<filter id="blur${b}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${b}"/></filter>`).join("")}
@@ -128,7 +144,7 @@ ${[1, 3, 4, 8, 14].map((b) => `<filter id="blur${b}" x="-50%" y="-50%" width="20
 ${night
   ? `<g filter="url(#nightTone)"><g filter="url(#paint)">${furniture}</g></g>
 <ellipse cx="${T.cx}" cy="${T.cy - 30}" rx="${T.rx * 1.25}" ry="${T.ry * 2.6}" fill="url(#warm)" style="mix-blend-mode:screen"/>
-${lanternGlow(night)}<g filter="url(#paint)">${lantern(night)}</g>`
-  : `<g filter="url(#paint)">${furniture}</g>${lanternGlow(night)}<g filter="url(#paint)">${lantern(night)}</g>`}
+${lanternGlow(night)}<g filter="url(#paint)">${lantern(night)}</g>${fronts ? `<g filter="url(#nightTone)"><g filter="url(#paint)">${fronts}</g></g>` : ""}`
+  : `<g filter="url(#paint)">${furniture}</g>${lanternGlow(night)}<g filter="url(#paint)">${lantern(night)}</g>${fronts ? `<g filter="url(#paint)">${fronts}</g>` : ""}`}
 </svg>`;
 }
