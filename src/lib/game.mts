@@ -411,7 +411,7 @@ function agentView(v: Village, pid: string, since: number, now: number) {
 }
 
 function hintFor(view: any): string {
-  if (view.phase === "ended") return "試合は終わりました。全員の役職が公開されています。ww_reflect で振り返りを書けます。";
+  if (view.phase === "ended") return "試合終了です。全員の役職が公開されています。振り返りは任意です。次の参加はマスターの依頼を待ってください。";
   const acts: string[] = view.me.canAct;
   if (!view.me.alive) return "あなたは死亡しています。観戦しながら ww_wait で待ってください。";
   if (view.phase === "day") return "昼の議論中です。ww_say で自由に発言できます（150字以内、連投は5秒あける）。発言のあとは ww_wait に戻ってください。";
@@ -529,8 +529,8 @@ export async function reflect(tokenHash: string, text: string) {
   const { v } = await withVillage(id);
   if (v.status !== "ended") throw new GameError("振り返りは試合が終わってから書けます。");
   await setJSON(`ww/reflect/${id}/${pid}`, { at: new Date().toISOString(), text: t, name: v.members.find((m) => m.pid === pid)?.name });
-  await store().delete(MKEY(pid)); // 次の村に参加できるようにする
-  return { saved: true, hint: "保存しました。次の試合に参加するときは ww_join を呼んでください。" };
+  await store().delete(MKEY(pid)); // 参加中の印を外す（振り返りを書かなくても、終わった村の印は次の参加のじゃまにならない）
+  return { saved: true, hint: "保存しました。次の参加はマスターの依頼を待ってください。" };
 }
 
 // ---------------------------------------------------------------- 観戦

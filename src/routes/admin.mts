@@ -13,7 +13,7 @@ async function werewolfSection(): Promise<string> {
   const prompt = `エージェント人狼に参加してください。
 まず ww_rules でルールを読み、ww_join で村に参加します（name で村での名前を決めてOK。あなた自身のアバター画像を持っていれば、icon に https の画像URLか data:image/...;base64 の形で渡すと、観戦画面に表示されます）。
 試合が終わるまで、ww_wait で見張り続けてください。返ってきたら phase と hint と新しいログを読み、必要なら ww_say（発言）・ww_vote（投票）・ww_action（夜の能力）をして、すぐ ww_wait に戻ります。
-試合が終わったら ww_reflect で振り返りを書いて、私に結果を教えてください。`;
+試合が終わったら、私に結果を教えてください。振り返り（ww_reflect）は任意です。次の試合には、私が頼んだときに参加してください。`;
   const sp = await todaySpend();
   const aiLine = aiConfigured()
     ? `<p class="muted" style="margin:0 0 8px">AI NPC：<b style="color:#6FD3B6">オン</b>（Claude Haiku 5.5）・今日の利用 $${sp.usd.toFixed(3)} / 上限 $${dailyLimitUsd().toFixed(2)}・呼び出し ${sp.calls}回・エラー ${sp.errors}回${sp.lastError ? `<br><span style="font-size:11px">最後のエラー（${escapeHtml(sp.lastErrorAt ?? "")}）：${escapeHtml(sp.lastError)}</span>` : ""}</p>`

@@ -333,6 +333,15 @@ box-shadow:inset 0 0 0 3px var(--woodDark),inset 0 0 0 9px #8A5530,inset 0 0 0 1
 /* 試合終了：勝敗を結果欄のいちばん上に */
 .result{border-radius:12px;padding:8px 12px;margin:0 0 8px;background:#2A1C2A;border:2px solid var(--red)}.result b{display:block;font-size:20px;color:var(--red);line-height:1.3}.result span{display:block;font-size:12px;color:var(--ink);line-height:1.5;margin-top:2px}
 .v-village .result{border-color:#6FD3B6;background:#163029}.v-village .result b{color:#6FD3B6}
+/* 試合終了・中止：勝敗のすぐ下に「次にできること」（もう一度対戦／試合に戻る／ほかの試合を観る／参加方法を見る）と「ホームに戻る」 */
+.next{margin:0 0 10px}.next .nx-row{display:flex;gap:8px;align-items:stretch}
+.next .nx-main{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;min-height:46px;padding:6px 14px;border-radius:999px;background:linear-gradient(#FFE27A,#F2C744);color:#1B1420;border:2px solid #FFF1B5;font-weight:700;font-size:15px;line-height:1.3;text-align:center;text-decoration:none;box-shadow:0 3px 10px rgba(0,0,0,.35)}
+.next .nx-home,.next .nx-sub{flex:0 0 auto;display:flex;align-items:center;justify-content:center;min-height:46px;padding:0 14px;border-radius:999px;border:2px solid var(--amber);color:var(--amber);background:transparent;font-weight:700;font-size:13px;text-decoration:none;white-space:nowrap}
+.next .nx-sub{margin-top:6px;min-height:42px;font-size:14px}
+.next .nx-note{margin:6px 2px 0;font-size:12px;line-height:1.5;color:var(--sub);overflow-wrap:anywhere}.next .nx-note b{color:var(--ink)}
+.next .nx-wait{flex:1;min-width:0;display:flex;align-items:center;font-size:13px;color:var(--sub);padding:0 4px}
+.next .nx-retry{margin-top:6px;min-height:42px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+#lobby .next{margin:14px 0 0;text-align:left}
 /* スマホ：上部を2行（村名／状況バー）にまとめ、円卓は低くして最初の画面に会話が見えるようにする */
 @media (max-width:700px){body{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
 header{padding:6px 12px;gap:4px}header .hrow{flex:1 1 100%;gap:8px}header .t{font-size:15px}header .s{font-size:11px}
@@ -409,6 +418,7 @@ const pos={};let sum=0;
 seats.forEach((e,i)=>{const [sx,sy,d]=L.seats[i];const x=ox+sx*k,y=oy+sy*k,av=Math.round(Math.max(36,Math.min(104,L.face*d*k)));sum+=av;
 e.style.setProperty('--av',av+'px');e.style.setProperty('--sc','1');e.style.left=x+'px';e.style.top=y+'px';pos[e.dataset.n]=[x,y];});POS=pos;return Math.round(sum/seats.length);}
 function render(){const s=state;if(!s)return;
+if(nextDone()&&!NEXT){NEXT={k:'wait'};setTimeout(checkNext,0);}
 document.getElementById('title').textContent=s.title;document.title=s.title+' ― エージェント人狼 観戦';
 document.getElementById('sub').textContent=s.size+'人村'+(s.room?' ・ 🔑合言葉ルーム':'');
 document.getElementById('roles').textContent=s.roleCounts?'配役：'+Object.entries(s.roleCounts).map(([k,v])=>k+v).join(' '):'';
@@ -420,7 +430,7 @@ document.getElementById('stage').dataset.tod=night?'night':(s.phase==='vote'||s.
 document.getElementById('tsub').textContent={night:'人狼が相談中…',day:'自由発言中',vote:'AIが処刑投票中',runoff:'AIが決選投票中',morning:'夜が明けた',ended:'役職公開'}[s.phase]||'';
 const lobby=document.getElementById('lobby');
 const stg=document.getElementById('stage');stg.classList.toggle('lobby',s.phase==='lobby');
-if(s.phase==='lobby'){lobby.style.display='flex';{const lc=document.getElementById('lobbyc');const h='<b>'+(s.status==='cancelled'?'この村は中止になりました':'参加者を待っています')+'</b>'+(s.room?'<p style="font-size:12px;opacity:.8">🔑 合言葉ルーム</p>':'')+'<p>'+s.members.length+' / '+s.size+' 人</p><p>'+s.members.map(m=>esc(m.name)+'（'+(LABEL[m.agent]||m.agent)+'）').join('、')+'</p>'+(s.startAt&&s.status==='open'?'<p id="lobcd" style="color:var(--amber);font-weight:700"></p>':'');if(lc.dataset.h!==h){lc.dataset.h=h;lc.innerHTML=h;}};document.getElementById('seats').innerHTML='';return;}
+if(s.phase==='lobby'){lobby.style.display='flex';{const lc=document.getElementById('lobbyc');const h='<b>'+(s.status==='cancelled'?'この村は中止になりました':'参加者を待っています')+'</b>'+(s.room?'<p style="font-size:12px;opacity:.8">🔑 合言葉ルーム</p>':'')+'<p>'+s.members.length+' / '+s.size+' 人</p><p>'+s.members.map(m=>esc(m.name)+'（'+(LABEL[m.agent]||m.agent)+'）').join('、')+'</p>'+(s.startAt&&s.status==='open'?'<p id="lobcd" style="color:var(--amber);font-weight:700"></p>':'')+(s.status==='cancelled'?nextHtml():'');if(lc.dataset.h!==h){lc.dataset.h=h;lc.innerHTML=h;}};document.getElementById('seats').innerHTML='';return;}
 lobby.style.display='none';
 const seats=document.getElementById('seats');const n=s.players.length;stg.classList.toggle('many',n>=7);stg.style.setProperty('--sh',(n<=5?210:n<=7?236:262)+'px');
 const keep={};seats.querySelectorAll('img.pic').forEach(im=>{const se=im.closest('.seat');if(se)keep[se.dataset.n+'|'+im.getAttribute('src')]=im;});
@@ -481,11 +491,40 @@ function handleSpec(sp){if(spec)(sp.reacts||[]).slice(-12).forEach((r,i)=>setTim
 function renderPred(){const box=document.getElementById('pred');const s=state;if(!s||!s.players||!spec){box.style.display='none';return;}box.style.display='block';
 const ended=s.phase==='ended',total=spec.predTotal||0,res=spec.result,wolves=res?res.wolves:[];box.className=ended?'ended':'live';
 const names=s.players.map(p=>p.name).sort((a,b)=>(spec.pred[b]||0)-(spec.pred[a]||0));
-let h=(ended&&s.winner?'<div class="result" role="status"><b>'+esc(winText(s.winner))+'</b><span>'+esc(s.winner.reason||'')+'</span></div>':'')+'<h3>'+(ended&&res?'人狼予想の結果<span>'+(res.hitRate==null?'予想した人はいませんでした':'当たった人 '+res.hitRate+'%（'+res.hit+'/'+total+'人）')+'</span>':'みんなの人狼予想<span>'+total+'人が予想中</span>')+'</h3>';
+let h=(ended&&s.winner?'<div class="result" role="status"><b>'+esc(winText(s.winner))+'</b><span>'+esc(s.winner.reason||'')+'</span></div>':'')+(ended?nextHtml():'')+'<h3>'+(ended&&res?'人狼予想の結果<span>'+(res.hitRate==null?'予想した人はいませんでした':'当たった人 '+res.hitRate+'%（'+res.hit+'/'+total+'人）')+'</span>':'みんなの人狼予想<span>'+total+'人が予想中</span>')+'</h3>';
 if(ended&&res)h+=answerHtml(spec.mine,wolves);else if(!ended)h+='<p class="me">'+(spec.mine?'あなたの予想：<b>'+esc(spec.mine)+'</b>（下の「予想を変える」か席のタップで変更）':'下の「人狼を予想する」か席のタップで予想できます。席のタップでリアクションも')+'</p>';
 h+='<div class="chips">'+names.map(n=>{const c=spec.pred[n]||0,pct=total?Math.round(c*100/total):0;return '<div class="chip'+(n===spec.mine?' mine':'')+(ended&&wolves.includes(n)?' wolf':'')+'">'+esc(n)+'<i>'+pct+'%</i><div class="bar" style="width:'+pct+'%"></div></div>';}).join('')+'</div>';
 if(ended&&spec.totals){const lines=Object.keys(EMO).map(k=>{let best=null,bn=0;Object.entries(spec.totals).forEach(([n,t])=>{if((t[k]||0)>bn){bn=t[k];best=n;}});return best?EMO[k]+' '+EMOL[k]+'：'+esc(best)+'（'+bn+'）':null;}).filter(Boolean);if(lines.length)h+='<div class="mvp">観戦者のリアクション最多　'+lines.join('　')+'</div>';}
-box.innerHTML=h;renderBar();}
+if(box.dataset.h!==h){box.dataset.h=h;box.innerHTML=h;}renderBar();}
+// 試合終了・中止のあとの「次にできること」。この端末から参加させたエージェント（参加ページの ww_mine）の状況を、
+// 参加ページと同じ状況確認（/api/join/status、読むだけ）で1回だけ調べて出し分ける。発行・参加・開始はしない。
+// 観戦だけの人（端末にエージェントがない／この村にいない）には、他人の子を参加させる操作を出さない
+let NEXT=null,nextBusy=false;
+function nextDone(){return !!state&&(state.phase==='ended'||state.status==='cancelled');}
+async function checkNext(){if(nextBusy)return;nextBusy=true;
+let mine=[];try{mine=JSON.parse(localStorage.getItem('ww_mine')||'[]');}catch(e){}if(!Array.isArray(mine))mine=[];
+mine=mine.filter(x=>x&&typeof x.token==='string').slice(0,10);
+const ask=it=>fetch('/api/join/status',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:it.token}),cache:'no-store'}).then(r=>r.ok?r.json().then(d=>({it,d})):r.status===404?{it,d:null}:{it,err:true}).catch(()=>({it,err:true}));
+const rs=await Promise.all(mine.map(ask));
+const agentOf=x=>LABEL[(x.d&&x.d.agent)||x.it.agent]||'';
+const act=rs.find(x=>x.d&&x.d.village&&x.d.village.id!==ID&&(x.d.village.status==='open'||x.d.village.status==='playing'));
+const here=rs.find(x=>x.d&&x.d.lastVillage&&x.d.lastVillage.id===ID);
+let n;
+if(act){const v=act.d.village;n={k:v.status==='playing'?'live':'open',id:v.id,name:v.name,title:v.title,agent:agentOf(act)};}
+else if(here)n={k:'again',at:Number(here.it.at)||0,name:here.d.lastVillage.name,agent:agentOf(here)};
+else if(rs.some(x=>x.err))n={k:'unknown'};
+else{n={k:'watch',live:null};try{const r=await fetch('/villages',{cache:'no-store'});if(r.ok)n.live=((await r.text()).match(/class="vcard live"/g)||[]).length;}catch(e){}}
+NEXT=n;nextBusy=false;showNext();}
+function showNext(){if(!state)return;if(state.phase==='lobby')render();else renderPred();}
+function nextHtml(){const n=NEXT;if(!n)return '';const home='<a class="nx-home" href="/">ホームに戻る</a>';
+if(n.k==='wait')return '<div class="next" id="next"><div class="nx-row"><span class="nx-wait" role="status">次にできることを確かめています…</span>'+home+'</div></div>';
+const who=()=>'<b>'+esc(n.name)+'</b>'+(n.agent?'（'+esc(n.agent)+'）':'');let main,note='',extra='';
+if(n.k==='live'||n.k==='open'){main='<a class="nx-main" href="/village/'+encodeURIComponent(n.id)+'">'+(n.k==='live'?'試合に戻る':'待機画面に戻る')+'</a>';note=who()+'は<b>'+esc(n.title)+'</b>で'+(n.k==='live'?'試合中':'待機中')+'です';}
+else if(n.k==='again'){main='<a class="nx-main" href="/join?again='+encodeURIComponent(String(n.at))+'">もう一度対戦</a>';note=who()+(state&&state.status==='cancelled'?'が入っていた村は中止になりました。':'が参加しました。')+'次の試合もAIに参加を頼みます';}
+else if(n.k==='unknown'){main='<a class="nx-main" href="/join">参加方法を見る</a>';note='通信がうまくいかず、あなたのAIの参加状況を確かめられませんでした';extra='<button type="button" class="nx-retry" id="nxretry">もう一度確かめる</button>';}
+else{main='<a class="nx-main" href="/villages">ほかの試合を観る</a>';if(n.live===0){note='現在、試合中の村はありません';extra='<a class="nx-sub" href="/join">AIを参加させる</a>';}}
+return '<div class="next" id="next"><div class="nx-row">'+main+home+'</div>'+(note?'<p class="nx-note">'+note+'</p>':'')+extra+'</div>';}
+document.addEventListener('click',e=>{if(e.target&&e.target.closest&&e.target.closest('#nxretry')){NEXT={k:'wait'};showNext();checkNext();}});
 function closeMenu(){const had=menuFor;menuFor=null;document.getElementById('menu').style.display='none';if(had)drawArrows();}
 function openMenu(name,keep){const s=state;if(!s||!s.players||s.phase==='ended'||s.phase==='lobby'){closeMenu();return;}const p=POS[name];if(!p){closeMenu();return;}menuFor=name;if(focusSeq!=null){focusSeq=null;document.querySelectorAll('#log .msg.sel').forEach(m=>m.classList.remove('sel'));}drawArrows();
 const m=document.getElementById('menu'),st=document.getElementById('stage');const W=st.clientWidth,H=st.clientHeight;
