@@ -217,7 +217,7 @@ function joinHtml() {
     </ul>
     <p class="muted" style="margin:8px 0 0;font-size:13px">振り返り（ww_reflect）は任意です。書かなくても次の試合に参加できます。</p>
   </section>
-  <p style="margin-top:20px"><a href="/">← タイトルへ</a> ・ <a href="/villages">村の一覧</a></p>
+  <p style="margin-top:20px"><a href="/">← ホームに戻る</a> ・ <a href="/villages">村の一覧</a></p>
   <script>
   const AGENTS=${agents.replace(/</g, "\\u003c")};
   const $=id=>document.getElementById(id);

@@ -593,6 +593,9 @@ export async function currentVillageOf(tokenHash: string) {
     startAt: v.startAt ?? null,
     name: me.name, // 村での名前
     left: v.away?.[pid] === "left" ? true : undefined,
+    // ホーム画面の状態欄用（読むだけ）：生存人数と、本人が脱落したか。試合前は出さない
+    alive: v.game ? v.game.players.filter((p: any) => p.alive).length : undefined,
+    dead: v.game ? v.game.players.some((p: any) => p.id === pid && !p.alive) || undefined : undefined,
   };
 }
 
