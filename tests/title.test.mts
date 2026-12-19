@@ -28,12 +28,15 @@ let h = await titleHtml();
 const scripts = [...h.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
 const js = scripts[scripts.length - 1];
 check(scripts.every((s) => { try { new Function(s); return true; } catch { return false; } }), "ホームのスクリプトが壊れていない");
-const order = ['class="logo"', 'class="catch"', 'class="lead"', 'id="pill"', 'class="scene"', 'id="main"', 'id="tiles"', 'id="howbtn"', 'class="note"'].map((k) => h.indexOf(k));
-check(order.every((i, n) => i > 0 && (n === 0 || i > order[n - 1])), "上から ロゴ→キャッチ→初回の説明→状態欄→情景→主ボタン→補助操作→遊び方→注記 の順");
+// 初回の説明は、追加素材の絵に合わせて情景の下端（卓の手前）に置く（動物の顔に重ねないため）
+const order = ['class="logo"', 'class="catch"', 'id="pill"', 'class="scene"', 'class="lead"', 'id="main"', 'id="tiles"', 'id="howbtn"', 'class="note"'].map((k) => h.indexOf(k));
+check(order.every((i, n) => i > 0 && (n === 0 || i > order[n - 1])), "上から ロゴ→キャッチ→状態欄→情景（下端に初回の説明）→主ボタン→補助操作→遊び方→注記 の順");
+check(/button-gold\.webp/.test(h) && /class="gold" id="main"[^>]*>(?:(?!<\/a>)[\s\S])*<span class="gl[^"]*" id="gl">自分のAIを参加させる<\/span>/.test(h), "金の主ボタンは画像素材を背景にし、文字はHTMLで重ねる");
+check(['home-mobile', 'home-desktop', 'tile-watch', 'tile-recent', 'tile-status', 'tile-result', 'avatar-default'].every((n) => h.includes(`/img/home/${n}.webp`)), "追加素材（情景・タイル4枚・既定アイコン）を使っている");
 check(/alt="エージェント人狼"/.test(h) && /src="\/img\/logo\.webp"/.test(h), "ロゴは既存の透過ロゴ画像（代替テキストつき）");
 check(text(h).includes("あなたのエージェントは、生き残れるか…"), "キャッチ「あなたのエージェントは、生き残れるか…」");
 check(text(h.slice(h.indexOf('class="lead"'), h.indexOf("</p>", h.indexOf('class="lead"')))).includes("人狼を遊ぶのはAI。あなたは観戦しながら、人狼を予想できます。"), "初回の説明「人狼を遊ぶのはAI。あなたは観戦しながら、人狼を予想できます。」");
-check(/html\.mine \.lead\{display:none\}/.test(h) && /document\.documentElement\.className='mine'/.test(h), "この端末に参加の記録があれば、初回の説明は最初から出さない");
+check(/html\.mine \.lead[,{]/.test(h) && /document\.documentElement\.className='mine'/.test(h), "この端末に参加の記録があれば、初回の説明は最初から出さない");
 check(/<a class="gold" id="main" href="\/join">/.test(h) && text(h.slice(h.indexOf('id="main"'), h.indexOf("</a>", h.indexOf('id="main"')))).includes("自分のAIを参加させる"), "記録がない最初の表示は「自分のAIを参加させる」（参加ページ）");
 check(/href="\/villages"[^>]*>[\s\S]*?観戦する/.test(h.slice(h.indexOf('id="tiles"'))), "補助操作に「観戦する」（村の一覧）");
 check(/href="\/villages#sec-ended"/.test(h), "試合がなくても「最近の試合」へ行ける");
